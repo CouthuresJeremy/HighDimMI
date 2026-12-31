@@ -41,7 +41,7 @@ export function Layout({
   children,
 }: LayoutProps) {
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col overflow-x-clip">
       <header
         className="sticky top-0 z-30 backdrop-blur-md border-b"
         style={{

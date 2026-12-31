@@ -657,8 +657,10 @@ export function LeaderboardPage({
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-[var(--bg-subtle)] text-[var(--ink-muted)] text-xs border-b border-[var(--border-hairline)]">
-                    <th className="py-3 pl-4 pr-2 text-left font-medium w-12">#</th>
-                    <th className="py-3 px-3 text-left font-medium min-w-[205px]">
+                    <th className="py-3 pl-3 sm:pl-4 pr-1.5 sm:pr-2 text-left font-medium w-9 sm:w-12">
+                      #
+                    </th>
+                    <th className="py-3 px-2 sm:px-3 text-left font-medium min-w-[165px] sm:min-w-[205px]">
                       Estimator &amp; Family
                     </th>
                     <th className="py-3 px-3 text-left font-medium hidden sm:table-cell min-w-[165px]">
@@ -762,7 +764,7 @@ export function LeaderboardPage({
                           isUnsupportedVV ? "opacity-55" : ""
                         }`}
                       >
-                        <td className="py-3.5 pl-4 pr-2 font-mono-num text-xs">
+                        <td className="py-3.5 pl-3 sm:pl-4 pr-1.5 sm:pr-2 font-mono-num text-xs">
                           <span
                             className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-semibold ${
                               isTop3 && realRank === 1
@@ -778,7 +780,7 @@ export function LeaderboardPage({
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-3">
+                        <td className="py-3.5 px-2 sm:px-3">
                           <div className="flex items-center gap-2">
                             <span
                               className="w-2 h-2 rounded-full shrink-0"
@@ -796,10 +798,34 @@ export function LeaderboardPage({
                               {row.name}
                             </a>
                           </div>
-                          <div className="flex items-center gap-2 mt-0.5 pl-4 text-[11px] text-[var(--ink-muted)]">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 pl-4 text-[11px] text-[var(--ink-muted)]">
                             <span className="font-mono-num">{row.method}</span>
                             <span>·</span>
                             <span>{row.family}</span>
+                          </div>
+                          {/* Show author & year inline on mobile screens */}
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 pl-4 text-[11px] sm:hidden">
+                            <span className="font-medium text-[var(--ink-secondary)]">
+                              {row.author}
+                            </span>
+                            <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                              {row.year}
+                            </span>
+                            {row.author_handle.startsWith("@") ? (
+                              <a
+                                href={`https://github.com/${row.author_handle.slice(1)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="font-mono-num text-[10px] text-[var(--accent-primary)] hover:underline"
+                              >
+                                {row.author_handle}
+                              </a>
+                            ) : (
+                              <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded subtle-panel text-[var(--ink-muted)]">
+                                Literature
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -829,17 +855,17 @@ export function LeaderboardPage({
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-3 text-right">
+                        <td className="py-3.5 px-2 sm:px-3 text-right">
                           {isUnsupportedVV ? (
                             <span className="font-mono-num text-xs px-2 py-0.5 rounded subtle-panel text-[var(--ink-muted)]">
                               Scalar-Y only
                             </span>
                           ) : (
-                            <div className="inline-flex flex-col items-end min-w-[96px]">
+                            <div className="inline-flex flex-col items-end min-w-[74px] sm:min-w-[96px]">
                               <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
                                 {formatNum(primaryDisp, 4)}
                               </span>
-                              <div className="w-24 h-1.5 rounded-full bg-[var(--bg-subtle)] mt-1 overflow-hidden">
+                              <div className="w-16 sm:w-24 h-1.5 rounded-full bg-[var(--bg-subtle)] mt-1 overflow-hidden">
                                 <div
                                   className="h-full rounded-full"
                                   style={{

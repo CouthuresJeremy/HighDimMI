@@ -2,12 +2,12 @@ import { useMemo, useState } from "react";
 import { GitCompare, Grid3X3, LineChart } from "lucide-react";
 import type { BenchmarkPayload, LeaderboardEntry, UnitMode } from "../types";
 import {
-  METHOD_PALETTE,
   convertErrorScale,
   convertMiValue,
   errorUnitLabel,
   formatNum,
   formatSigned,
+  getMethodColor,
   unitLabel,
 } from "../utils/metrics";
 import { MethodDrawer } from "../components/MethodDrawer";
@@ -130,6 +130,11 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
     "ksg",
   ]);
   const [hoverCell, setHoverCell] = useState<{ method: string; caseId: string } | null>(null);
+  const [hoveredNoise, setHoveredNoise] = useState<{ method: string; ptIdx: number } | null>(null);
+  const [selectedNoise, setSelectedNoise] = useState<{ method: string; ptIdx: number } | null>(
+    null
+  );
+  const [hoveredChipMethod, setHoveredChipMethod] = useState<string | null>(null);
   const [drawerMethod, setDrawerMethod] = useState<LeaderboardEntry | null>(null);
 
   const papersById = useMemo(
@@ -165,16 +170,37 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
     data.benchmarks.noise_channels.find((c) => c.id === channelId) ??
     data.benchmarks.noise_channels[1];
 
+  const getEstAt1024Nats = (mId: string): number => {
+    const source = noiseSuite === "additive" ? data.additive_curves : data.fixed_curves;
+    const pts = source[channelId]?.[mId] ?? [];
+    if (pts.length === 0) return Number.NEGATIVE_INFINITY;
+    if (noiseSuite === "additive") {
+      const pt1024 = pts.find((p) => p.x_features === 1024) ?? pts[pts.length - 1];
+      return pt1024.mean_mi_nats;
+    }
+    const pt1024 = pts.find((p) => p.informative_features === 1024) ?? pts[0];
+    return pt1024.mean_mi_nats;
+  };
+
+  const orderedNoiseMethods = useMemo(() => {
+    return [...data.leaderboard].sort((a, b) => getEstAt1024Nats(b.method) - getEstAt1024Nats(a.method));
+  }, [data.leaderboard, data.additive_curves, data.fixed_curves, noiseSuite, channelId]);
+
   const noiseSeries = useMemo(() => {
     const source = noiseSuite === "additive" ? data.additive_curves : data.fixed_curves;
     const chData = source[channelId] ?? {};
-    return activeMethods.map((mId, idx) => ({
-      method: mId,
-      name: data.leaderboard.find((r) => r.method === mId)?.name ?? mId,
-      color: METHOD_PALETTE[idx % METHOD_PALETTE.length],
-      points: chData[mId] ?? [],
-    }));
-  }, [noiseSuite, channelId, activeMethods, data]);
+    return orderedNoiseMethods
+      .filter((m) => activeMethods.includes(m.method))
+      .map((m) => ({
+        method: m.method,
+        name: m.name,
+        author: m.author,
+        family: m.family,
+        color: getMethodColor(m.method),
+        estAt1024Nats: getEstAt1024Nats(m.method),
+        points: chData[m.method] ?? [],
+      }));
+  }, [noiseSuite, channelId, activeMethods, orderedNoiseMethods, data]);
 
   const xLabels = useMemo(() => {
     if (noiseSuite === "additive") return ["16", "64", "256", "1,024"];
@@ -493,7 +519,11 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
               <div className="flex flex-wrap p-1 rounded-lg subtle-panel text-xs">
                 <button
                   type="button"
-                  onClick={() => setNoiseSuite("additive")}
+                  onClick={() => {
+                    setNoiseSuite("additive");
+                    setSelectedNoise(null);
+                    setHoveredNoise(null);
+                  }}
                   className={`px-3 py-1.5 rounded-md font-medium cursor-pointer ${
                     noiseSuite === "additive"
                       ? "surface-card text-[var(--ink-primary)]"
@@ -504,7 +534,11 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                 </button>
                 <button
                   type="button"
-                  onClick={() => setNoiseSuite("fixed")}
+                  onClick={() => {
+                    setNoiseSuite("fixed");
+                    setSelectedNoise(null);
+                    setHoveredNoise(null);
+                  }}
                   className={`px-3 py-1.5 rounded-md font-medium cursor-pointer ${
                     noiseSuite === "fixed"
                       ? "surface-card text-[var(--ink-primary)]"
@@ -525,7 +559,11 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                   <button
                     key={ch.id}
                     type="button"
-                    onClick={() => setChannelId(ch.id)}
+                    onClick={() => {
+                      setChannelId(ch.id);
+                      setSelectedNoise(null);
+                      setHoveredNoise(null);
+                    }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       channelId === ch.id
                         ? "bg-[var(--accent-primary)] text-white border-transparent"
@@ -545,22 +583,109 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
             </div>
           </div>
 
-          <div className="text-xs text-[var(--ink-secondary)] flex flex-wrap items-center justify-between gap-2 subtle-panel px-4 py-2.5 rounded-xl">
-            <span>
-              <strong>{activeChannel.name}</strong> ({activeChannel.params}). True MI:{" "}
-              <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
-                {formatNum(convertMiValue(activeChannel.true_mi_nats, unit), 4)} {uLabel}
-              </span>{" "}
-              (constant across all noise levels).
-            </span>
-            <span className="text-[var(--ink-muted)]">
-              Dots show individual replicates; lines show replicate means.
-            </span>
-          </div>
+          {/* Interactive fixed-height point readout bar */}
+          {(() => {
+            const activeTarget = hoveredNoise ?? selectedNoise;
+            const activeSeries = activeTarget
+              ? noiseSeries.find((s) => s.method === activeTarget.method)
+              : undefined;
+            const activePt =
+              activeSeries && activeTarget ? activeSeries.points[activeTarget.ptIdx] : undefined;
+            const isPinned = selectedNoise !== null && hoveredNoise === null;
+            const activeLeaderboardObj = activeSeries
+              ? data.leaderboard.find((m) => m.method === activeSeries.method)
+              : undefined;
+
+            return (
+              <div className="px-4 rounded-xl subtle-panel text-xs h-[58px] overflow-hidden flex items-center justify-between gap-3">
+                {activeSeries && activePt && activeTarget ? (
+                  <>
+                    <div className="min-w-0 flex flex-col justify-center gap-0.5">
+                      <div className="flex items-center gap-2 truncate">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: activeSeries.color }}
+                        />
+                        <span className="font-semibold text-[var(--ink-primary)] truncate">
+                          {activeSeries.name}
+                        </span>
+                        <span className="text-[var(--ink-muted)] hidden sm:inline truncate">
+                          ({activeSeries.author})
+                        </span>
+                        <span className="font-mono-num text-[11px] px-1.5 py-0.5 rounded surface-card text-[var(--accent-primary)] shrink-0">
+                          {noiseSuite === "additive"
+                            ? `width = ${xLabels[activeTarget.ptIdx]}`
+                            : `informative = ${xLabels[activeTarget.ptIdx]}`}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 font-mono-num text-[11px] truncate">
+                        <span className="shrink-0">
+                          Est:{" "}
+                          <strong>
+                            {formatNum(convertMiValue(activePt.mean_mi_nats, unit), 4)} {uLabel}
+                          </strong>
+                        </span>
+                        <span className="shrink-0 text-[var(--accent-verified)]">
+                          Truth: {formatNum(convertMiValue(activePt.true_mi_nats, unit), 4)}{" "}
+                          {uLabel}
+                        </span>
+                        <span className="shrink-0 text-[var(--ink-secondary)]">
+                          RMSE: {formatNum(convertErrorScale(activePt.rmse_nats, unit), 4)} {eLabel}
+                        </span>
+                        <span className="text-[var(--ink-muted)] hidden md:inline truncate">
+                          Reps: [
+                          {activePt.replicates
+                            .map((r) => formatNum(convertMiValue(r, unit), 3))
+                            .join(", ")}
+                          ]
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {activeLeaderboardObj && (
+                        <button
+                          type="button"
+                          onClick={() => setDrawerMethod(activeLeaderboardObj)}
+                          className="px-2.5 py-1 rounded-md surface-card text-[11px] font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)] cursor-pointer"
+                        >
+                          Details
+                        </button>
+                      )}
+                      {isPinned && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedNoise(null)}
+                          className="px-2 py-1 rounded-md text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+                    <span className="text-[var(--ink-secondary)] truncate">
+                      <strong>{activeChannel.name}</strong> ({activeChannel.params}) · True MI:{" "}
+                      <span className="font-mono-num font-semibold text-[var(--accent-verified)]">
+                        {formatNum(convertMiValue(activeChannel.true_mi_nats, unit), 4)} {uLabel}
+                      </span>
+                    </span>
+                    <span className="text-[var(--ink-muted)] hidden sm:inline">
+                      Hover or click any point or curve to see which algorithm it is.
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Interactive SVG Chart */}
           <div className="w-full overflow-x-auto">
-            <svg viewBox="0 0 860 390" className="w-full min-w-[600px] h-auto select-none">
+            <svg
+              viewBox="0 0 860 390"
+              className="w-full min-w-[600px] h-auto select-none"
+              onClick={() => setSelectedNoise(null)}
+            >
               {(() => {
                 const padL = 74;
                 const padR = 30;
@@ -581,6 +706,16 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                 });
                 const truthDisp = convertMiValue(activeChannel.true_mi_nats, unit);
                 const truthY = yPos(truthDisp);
+
+                const activeTarget = hoveredNoise ?? selectedNoise;
+                const focusedMethod = activeTarget?.method ?? hoveredChipMethod;
+
+                // Draw focused series last so it sits visually on top
+                const renderOrder = [...noiseSeries].sort((a, b) => {
+                  if (a.method === focusedMethod) return 1;
+                  if (b.method === focusedMethod) return -1;
+                  return 0;
+                });
 
                 return (
                   <g>
@@ -691,9 +826,12 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                     </text>
 
                     {/* Method series */}
-                    {noiseSeries.map((s, sIdx) => {
+                    {renderOrder.map((s) => {
+                      const origIdx = noiseSeries.findIndex((x) => x.method === s.method);
                       const singlePointSpread =
-                        nX === 1 ? (sIdx - (noiseSeries.length - 1) / 2) * 28 : 0;
+                        nX === 1 ? (origIdx - (noiseSeries.length - 1) / 2) * 28 : 0;
+                      const isFocused = focusedMethod === s.method;
+                      const isDimmed = focusedMethod !== null && !isFocused;
                       const pathD = s.points
                         .map((pt, i) => {
                           const x = xPos(i) + singlePointSpread;
@@ -703,20 +841,53 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                         .join(" ");
 
                       return (
-                        <g key={s.method}>
+                        <g
+                          key={s.method}
+                          style={{
+                            opacity: isDimmed ? 0.2 : 1,
+                            transition: "opacity 120ms ease",
+                          }}
+                        >
                           {s.points.length > 1 && (
-                            <path
-                              d={pathD}
-                              fill="none"
-                              stroke={s.color}
-                              strokeWidth="2.4"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
+                            <>
+                              {/* Wide invisible hit target for easy hover/click */}
+                              <path
+                                d={pathD}
+                                fill="none"
+                                stroke="transparent"
+                                strokeWidth="14"
+                                className="cursor-pointer"
+                                onMouseEnter={() =>
+                                  setHoveredNoise({
+                                    method: s.method,
+                                    ptIdx: s.points.length - 1,
+                                  })
+                                }
+                                onMouseLeave={() => setHoveredNoise(null)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedNoise({
+                                    method: s.method,
+                                    ptIdx: s.points.length - 1,
+                                  });
+                                }}
+                              />
+                              <path
+                                d={pathD}
+                                fill="none"
+                                stroke={s.color}
+                                strokeWidth={isFocused ? 3.4 : 2.3}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="pointer-events-none"
+                              />
+                            </>
                           )}
                           {s.points.map((pt, i) => {
                             const x = xPos(i) + singlePointSpread;
                             const yMean = yPos(convertMiValue(pt.mean_mi_nats, unit));
+                            const isActivePt =
+                              activeTarget?.method === s.method && activeTarget?.ptIdx === i;
                             return (
                               <g key={i}>
                                 {pt.replicates.map((rep, rIdx) => (
@@ -727,15 +898,45 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                                     r="2.6"
                                     fill={s.color}
                                     fillOpacity="0.4"
+                                    className="pointer-events-none"
                                   />
                                 ))}
+                                {isActivePt && (
+                                  <circle
+                                    cx={x}
+                                    cy={yMean}
+                                    r="9"
+                                    fill="none"
+                                    stroke={s.color}
+                                    strokeWidth="2.2"
+                                    strokeOpacity="0.85"
+                                    className="pointer-events-none"
+                                  />
+                                )}
                                 <circle
                                   cx={x}
                                   cy={yMean}
-                                  r="4.5"
+                                  r={isActivePt ? 6 : isFocused ? 5 : 4.5}
                                   fill={s.color}
                                   stroke="var(--bg-surface)"
                                   strokeWidth="1.5"
+                                  className="pointer-events-none"
+                                />
+                                {/* Generous invisible hit circle for mouse/touch selection */}
+                                <circle
+                                  cx={x}
+                                  cy={yMean}
+                                  r="12"
+                                  fill="transparent"
+                                  className="cursor-pointer"
+                                  onMouseEnter={() =>
+                                    setHoveredNoise({ method: s.method, ptIdx: i })
+                                  }
+                                  onMouseLeave={() => setHoveredNoise(null)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedNoise({ method: s.method, ptIdx: i });
+                                  }}
                                 >
                                   <title>
                                     {`${s.name} (${xLabels[i]}): ${formatNum(
@@ -756,28 +957,42 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
             </svg>
           </div>
 
-          {/* Method toggles */}
+          {/* Method toggles ordered by MI estimate at 1,024 */}
           <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
-            <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-              <span>Toggle estimators to plot ({activeMethods.length} selected):</span>
-              <button
-                type="button"
-                onClick={() => setActiveMethods(DEFAULT_NOISE_METHODS)}
-                className="text-[var(--accent-primary)] hover:underline cursor-pointer"
-              >
-                Reset default 6
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+              <span>
+                Estimators ordered by MI estimate at 1,024 ({activeMethods.length}/
+                {data.leaderboard.length} plotted, constant color per method):
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveMethods(orderedNoiseMethods.map((m) => m.method))}
+                  className="text-[var(--accent-primary)] hover:underline cursor-pointer"
+                >
+                  Show all 16
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveMethods(DEFAULT_NOISE_METHODS)}
+                  className="text-[var(--accent-primary)] hover:underline cursor-pointer"
+                >
+                  Reset default 6
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {data.leaderboard.map((m) => {
-                const idx = activeMethods.indexOf(m.method);
-                const selected = idx !== -1;
-                const color = selected ? METHOD_PALETTE[idx % METHOD_PALETTE.length] : undefined;
+              {orderedNoiseMethods.map((m) => {
+                const selected = activeMethods.includes(m.method);
+                const color = getMethodColor(m.method);
+                const est1024Disp = convertMiValue(getEstAt1024Nats(m.method), unit);
                 return (
                   <button
                     key={m.method}
                     type="button"
                     onClick={() => toggleNoiseMethod(m.method)}
+                    onMouseEnter={() => selected && setHoveredChipMethod(m.method)}
+                    onMouseLeave={() => setHoveredChipMethod(null)}
                     className={`px-2.5 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 transition-all cursor-pointer ${
                       selected
                         ? "surface-card text-[var(--ink-primary)] shadow-xs"
@@ -786,10 +1001,13 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                     style={selected ? { borderColor: color } : undefined}
                   >
                     <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: color ?? "var(--ink-muted)", opacity: selected ? 1 : 0.35 }}
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: color, opacity: selected ? 1 : 0.35 }}
                     />
-                    {m.name}
+                    <span>{m.name}</span>
+                    <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                      {formatNum(est1024Disp, 3)}
+                    </span>
                   </button>
                 );
               })}
@@ -814,9 +1032,8 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
             </div>
             <div className="flex flex-wrap gap-1.5">
               {data.leaderboard.map((m) => {
-                const idx = compareMethods.indexOf(m.method);
-                const selected = idx !== -1;
-                const color = selected ? METHOD_PALETTE[idx % METHOD_PALETTE.length] : undefined;
+                const selected = compareMethods.includes(m.method);
+                const color = getMethodColor(m.method);
                 return (
                   <button
                     key={m.method}
@@ -830,8 +1047,8 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                     style={selected ? { borderColor: color } : undefined}
                   >
                     <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: color ?? "var(--ink-muted)", opacity: selected ? 1 : 0.35 }}
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: color, opacity: selected ? 1 : 0.35 }}
                     />
                     {m.name}
                   </button>
@@ -842,10 +1059,10 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
 
           {/* Head-to-head cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {compareMethods.map((mId, idx) => {
+            {compareMethods.map((mId) => {
               const m = data.leaderboard.find((r) => r.method === mId);
               if (!m) return null;
-              const color = METHOD_PALETTE[idx % METHOD_PALETTE.length];
+              const color = getMethodColor(m.method);
               return (
                 <div
                   key={m.method}
@@ -954,7 +1171,7 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                       </span>
                     </div>
                     <div className="space-y-1">
-                      {compareMethods.map((mId, idx) => {
+                      {compareMethods.map((mId) => {
                         const cell = activeMatrix[mId]?.[c.id];
                         const mName = data.leaderboard.find((r) => r.method === mId)?.name ?? mId;
                         if (!cell) {
@@ -994,10 +1211,8 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                                   left: `${barLeft}%`,
                                   width: `${barWidth}%`,
                                   backgroundColor:
-                                    estDisp < 0
-                                      ? "#dc2626"
-                                      : METHOD_PALETTE[idx % METHOD_PALETTE.length],
-                                  opacity: 0.82,
+                                    estDisp < 0 ? "#dc2626" : getMethodColor(mId),
+                                  opacity: 0.85,
                                 }}
                               />
                               <div

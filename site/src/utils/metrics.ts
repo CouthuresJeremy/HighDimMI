@@ -82,6 +82,29 @@ export const FAMILY_COLORS: Record<string, string> = {
   "Neural Variational": "#c92a2a",
 };
 
+export const METHOD_COLORS: Record<string, string> = {
+  "partitioned-copula": "#2563eb",
+  "partitioned-flow": "#0ea5e9",
+  "product-partition": "#14b8a6",
+  "spline-flow": "#16a34a",
+  flexcode: "#65a30d",
+  "gaussian-flow": "#7c3aed",
+  "joint-flow": "#a855f7",
+  "student-t": "#db2777",
+  gaussian: "#e11d48",
+  "gaussian-mixture": "#ca8a04",
+  "ridge-copula": "#d97706",
+  screened: "#ea580c",
+  copula: "#4f46e5",
+  ksg: "#0891b2",
+  mine: "#dc2626",
+  histogram: "#64748b",
+};
+
+export function getMethodColor(methodId: string): string {
+  return METHOD_COLORS[methodId] ?? "#475569";
+}
+
 export const METHOD_PALETTE = [
   "#2546d0",
   "#0f7a53",

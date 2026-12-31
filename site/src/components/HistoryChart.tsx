@@ -299,8 +299,8 @@ export function HistoryChart({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1 p-1 rounded-lg subtle-panel text-xs">
+        <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg subtle-panel text-xs max-w-full">
             {(
               [
                 { id: "overall", label: "Overall" },
