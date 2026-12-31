@@ -4,6 +4,7 @@ import type { BenchmarkPayload, PageId, UnitMode } from "../types";
 import { MathTex } from "../components/MathTex";
 import { HistoryChart } from "../components/HistoryChart";
 import { convertErrorScale, errorUnitLabel, formatNum } from "../utils/metrics";
+import { routeHref } from "../utils/routes";
 
 interface LiteraturePageProps {
   data: BenchmarkPayload;
@@ -274,15 +275,18 @@ export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) 
               Published Methods We Want to Add Next
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("submit")}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white cursor-pointer shrink-0"
+          <a
+            href={routeHref("submit")}
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate("submit");
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white shrink-0"
             style={{ backgroundColor: "var(--accent-primary)" }}
           >
             <GitPullRequest className="w-3.5 h-3.5" />
             Submit a Baseline
-          </button>
+          </a>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

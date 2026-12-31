@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BENCHMARKS_DIR = ROOT / "benchmarks"
 DATA_DIR = ROOT / "data"
 SITE_OUT = ROOT / "site" / "src" / "generated" / "benchmark-data.json"
+PUBLIC_DATA_DIR = ROOT / "site" / "public" / "data"
 
 SUITE_FILES = {
     "fitted-models": BENCHMARKS_DIR / "fitted-models.csv",
@@ -500,9 +501,44 @@ def main() -> int:
         check_against_seed(payload, args.seed_csv)
 
     SITE_OUT.parent.mkdir(parents=True, exist_ok=True)
-    SITE_OUT.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    json_text = json.dumps(payload, indent=2)
+    SITE_OUT.write_text(json_text, encoding="utf-8")
+
+    # Also export public machine-readable JSON & CSV for direct download and Dataset Search
+    PUBLIC_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    (PUBLIC_DATA_DIR / "benchmark-data.json").write_text(json_text, encoding="utf-8")
+    csv_cols = [
+        "rank",
+        "method",
+        "name",
+        "year",
+        "family",
+        "author",
+        "author_handle",
+        "overall_equal_suite_rmse_nats",
+        "overall_geom_mean_rmse_nats",
+        "overall_max_suite_rmse_nats",
+        "overall_equal_suite_mae_nats",
+        "overall_null_rmse_nats",
+        "models_rmse_nats",
+        "additive_rmse_nats",
+        "fixed_rmse_nats",
+        "models_null_rmse_nats",
+        "additive_null_rmse_nats",
+        "fixed_null_rmse_nats",
+        "coverage_count",
+        "coverage_expected",
+        "verification_status",
+        "verified_by",
+    ]
+    with (PUBLIC_DATA_DIR / "leaderboard.csv").open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=csv_cols, extrasaction="ignore")
+        writer.writeheader()
+        for row in payload["leaderboard"]:
+            writer.writerow(row)
+
     print(
-        f"[OK] Wrote {SITE_OUT.relative_to(ROOT)} "
+        f"[OK] Wrote {SITE_OUT.relative_to(ROOT)} and public CSV/JSON "
         f"({payload['meta']['method_count']} methods, "
         f"{payload['meta']['total_evaluations']} evaluations)."
     )

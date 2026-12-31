@@ -1,7 +1,14 @@
 export type UnitMode = "nats" | "bits" | "linfoot";
 export type SuiteTab = "overall" | "fitted-models" | "additive-noise" | "fixed-width" | "frontier";
 export type AggregationMode = "equal-suite" | "geom-mean" | "max-suite";
-export type PageId = "leaderboard" | "explore" | "problem" | "literature" | "submit" | "about";
+export type PageId =
+  | "leaderboard"
+  | "explore"
+  | "problem"
+  | "literature"
+  | "submit"
+  | "about"
+  | "method";
 
 export interface LeaderboardEntry {
   rank: number;

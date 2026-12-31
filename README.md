@@ -1,6 +1,15 @@
 # HighDimMI
 
-HighDimMI is a research framework for developing and benchmarking reliable mutual information (MI) estimators for high-dimensional random vectors. The primary target is MI between vectors of continuous, ordered measurements.
+**Live Leaderboard & Explorer:** [https://couthuresjeremy.github.io/HighDimMI/](https://couthuresjeremy.github.io/HighDimMI/)
+
+HighDimMI is an open, reproducible benchmark and Python framework for developing and comparing mutual information (MI) estimators on high-dimensional random vectors ($d_x$ up to 1,024, $N = 20{,}000$). The primary target is continuous, ordered measurements, motivated by proficiency estimation and concept-based interpretability.
+
+- **Interactive Leaderboard:** [couthuresjeremy.github.io/HighDimMI/](https://couthuresjeremy.github.io/HighDimMI/)
+- **Failure-Mode Explorer & Noise Curves:** [couthuresjeremy.github.io/HighDimMI/explore/](https://couthuresjeremy.github.io/HighDimMI/explore/)
+- **Problem, Proficiency & Metrics:** [couthuresjeremy.github.io/HighDimMI/problem/](https://couthuresjeremy.github.io/HighDimMI/problem/)
+- **History & Papers (1948 to 2026):** [couthuresjeremy.github.io/HighDimMI/history/](https://couthuresjeremy.github.io/HighDimMI/history/)
+- **Submit an Estimator or Test Case:** [couthuresjeremy.github.io/HighDimMI/submit/](https://couthuresjeremy.github.io/HighDimMI/submit/) (also see [`AGENTS.md`](AGENTS.md))
+- **Direct Machine-Readable Data:** [`leaderboard.csv`](https://couthuresjeremy.github.io/HighDimMI/data/leaderboard.csv) · [`benchmark-data.json`](https://couthuresjeremy.github.io/HighDimMI/data/benchmark-data.json)
 
 ## Run HighDimMI
 

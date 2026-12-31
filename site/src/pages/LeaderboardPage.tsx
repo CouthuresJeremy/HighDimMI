@@ -5,6 +5,7 @@ import {
   Award,
   BarChart3,
   CheckCircle2,
+  Download,
   GitPullRequest,
   HelpCircle,
   History,
@@ -32,12 +33,13 @@ import {
 import { MethodDrawer } from "../components/MethodDrawer";
 import { MathTex } from "../components/MathTex";
 import { HistoryChart } from "../components/HistoryChart";
+import { assetHref, routeHref } from "../utils/routes";
 
 interface LeaderboardPageProps {
   data: BenchmarkPayload;
   unit: UnitMode;
   onChangeUnit: (u: UnitMode) => void;
-  onNavigate: (page: PageId) => void;
+  onNavigate: (page: PageId, methodId?: string) => void;
 }
 
 type SortKey = "primary" | "models" | "additive" | "fixed" | "null" | "mae";
@@ -118,6 +120,10 @@ export function LeaderboardPage({
     }
   };
 
+  const uniqueCaseWinners = useMemo(() => {
+    return new Set(data.per_case_frontier.map((x) => x.winner_method)).size;
+  }, [data.per_case_frontier]);
+
   const eLabel = errorUnitLabel(unit);
   const uLabel = unitLabel(unit);
 
@@ -159,32 +165,41 @@ export function LeaderboardPage({
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => onNavigate("explore")}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
+            <a
+              href={routeHref("explore")}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("explore");
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white shadow-sm hover:opacity-95 transition-opacity"
               style={{ backgroundColor: "var(--accent-primary)" }}
             >
               <BarChart3 className="w-4 h-4" />
               Explore Failure Modes
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("submit")}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium surface-card hover:border-[var(--accent-primary)] transition-colors cursor-pointer"
+            </a>
+            <a
+              href={routeHref("submit")}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("submit");
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium surface-card hover:border-[var(--accent-primary)] transition-colors"
             >
               <GitPullRequest className="w-4 h-4" />
               Submit a Method or Test
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("literature")}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+            </a>
+            <a
+              href={routeHref("literature")}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate("literature");
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             >
               <History className="w-3.5 h-3.5" />
               See Full History
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </a>
           </div>
         </div>
 
@@ -229,7 +244,7 @@ export function LeaderboardPage({
               No Single Winner
             </div>
             <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-              6 different winners across 9 cases
+              {uniqueCaseWinners} distinct leaders across {data.per_case_frontier.length} cases
             </div>
           </div>
         </div>
@@ -536,9 +551,17 @@ export function LeaderboardPage({
                               className="w-2 h-2 rounded-full shrink-0"
                               style={{ backgroundColor: FAMILY_COLORS[row.family] ?? "#64748b" }}
                             />
-                            <span className="font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
+                            <a
+                              href={routeHref("method", row.method)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onNavigate("method", row.method);
+                              }}
+                              className="font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-primary)] hover:underline transition-colors"
+                            >
                               {row.name}
-                            </span>
+                            </a>
                           </div>
                           <div className="flex items-center gap-2 mt-0.5 pl-4 text-[11px] text-[var(--ink-muted)]">
                             <span className="font-mono-num">{row.method}</span>
@@ -645,9 +668,25 @@ export function LeaderboardPage({
                   Lower RMSE is better.
                 </span>
               </div>
-              <span className="font-mono-num">
-                2 replicates/condition · Seeds 41 &amp; 57 · Snapshot {data.meta.snapshot_date}
-              </span>
+              <div className="flex flex-wrap items-center gap-3 font-mono-num">
+                <a
+                  href={assetHref("data/leaderboard.csv")}
+                  download
+                  className="inline-flex items-center gap-1 text-[var(--accent-primary)] hover:underline"
+                >
+                  <Download className="w-3 h-3" />
+                  CSV
+                </a>
+                <a
+                  href={assetHref("data/benchmark-data.json")}
+                  download
+                  className="inline-flex items-center gap-1 text-[var(--accent-primary)] hover:underline"
+                >
+                  <Download className="w-3 h-3" />
+                  JSON
+                </a>
+                <span>· 2 replicates/condition · Seeds 41 &amp; 57</span>
+              </div>
             </div>
           </div>
         )}
@@ -709,6 +748,7 @@ export function LeaderboardPage({
         paper={selectedMethod ? papersById[selectedMethod.paper_id] : undefined}
         unit={unit}
         onClose={() => setSelectedMethod(null)}
+        onNavigate={onNavigate}
       />
     </div>
   );

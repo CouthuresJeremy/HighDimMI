@@ -1,6 +1,7 @@
 import { ExternalLink, ShieldCheck, X } from "lucide-react";
-import type { BenchmarkCaseMeta, FittedCell, LeaderboardEntry, PaperEntry, UnitMode } from "../types";
+import type { BenchmarkCaseMeta, FittedCell, LeaderboardEntry, PageId, PaperEntry, UnitMode } from "../types";
 import { MathTex } from "./MathTex";
+import { routeHref } from "../utils/routes";
 import {
   FAMILY_COLORS,
   convertErrorScale,
@@ -18,6 +19,7 @@ interface MethodDrawerProps {
   paper: PaperEntry | undefined;
   unit: UnitMode;
   onClose: () => void;
+  onNavigate?: (page: PageId, methodId?: string) => void;
 }
 
 export function MethodDrawer({
@@ -27,6 +29,7 @@ export function MethodDrawer({
   paper,
   unit,
   onClose,
+  onNavigate,
 }: MethodDrawerProps) {
   if (!entry) return null;
 
@@ -205,8 +208,24 @@ export function MethodDrawer({
 
         {/* Provenance & Links */}
         <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--ink-muted)]">
-          <div>
-            Source: <code className="text-[var(--ink-secondary)]">{entry.code_path}</code>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href={routeHref("method", entry.method)}
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onClose();
+                  onNavigate("method", entry.method);
+                }
+              }}
+              className="text-[var(--accent-primary)] hover:underline font-medium"
+            >
+              Open full method page
+            </a>
+            <span>·</span>
+            <span>
+              Source: <code className="text-[var(--ink-secondary)]">{entry.code_path}</code>
+            </span>
           </div>
           {paper && (
             <a
