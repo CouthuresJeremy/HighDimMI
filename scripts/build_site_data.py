@@ -31,8 +31,10 @@ SUITE_FILES = {
     "fixed-width": BENCHMARKS_DIR / "non-gaussian-noise-fixed-all-methods.csv",
     "multi-index": BENCHMARKS_DIR / "multi-index.csv",
 }
+VECTOR_VECTOR_FILE = BENCHMARKS_DIR / "vector-vector.csv"
 
 EXPECTED_COVERAGE = 106
+EXPECTED_VECTOR_COVERAGE = 16
 SEED_TOLERANCE = 1e-12
 
 
@@ -185,6 +187,10 @@ def build_payload() -> dict[str, Any]:
         rows_by_suite[suite_id] = suite_rows
         all_rows.extend(suite_rows)
 
+    vector_rows = read_suite_rows("vector-vector", VECTOR_VECTOR_FILE)
+    rows_by_suite["vector-vector"] = vector_rows
+    vector_methods_seen = {r["method"] for r in vector_rows}
+
     methods_seen = sorted({r["method"] for r in all_rows})
     missing_meta = [m for m in methods_seen if m not in method_meta]
     if missing_meta:
@@ -245,6 +251,20 @@ def build_payload() -> dict[str, Any]:
         pos_rows = [r for r in m_rows if r["true_mi_nats"] > 0.0]
         mean_signed_bias_pos = mean([r["error_nats"] for r in pos_rows])
 
+        # Dedicated Vector-Vector track (13 vector-capable methods, scalar-Y methods get None)
+        vv_rows = [r for r in vector_rows if r["method"] == m_id]
+        vv_supported = m_id in vector_methods_seen
+        if vv_supported and len(vv_rows) != EXPECTED_VECTOR_COVERAGE:
+            raise ValueError(
+                f"Vector-vector coverage mismatch for {m_id}: "
+                f"{len(vv_rows)} != {EXPECTED_VECTOR_COVERAGE}"
+            )
+        vv_errs = [r["error_nats"] for r in vv_rows]
+        vv_null_errs = [r["error_nats"] for r in vv_rows if r["true_mi_nats"] == 0.0]
+        vv_rmse = rmse(vv_errs) if vv_supported else None
+        vv_null_rmse = rmse(vv_null_errs) if vv_supported and vv_null_errs else None
+        vv_null_bias = mean(vv_null_errs) if vv_supported and vv_null_errs else None
+
         meta = method_meta[m_id]
         leaderboard.append(
             {
@@ -270,6 +290,11 @@ def build_payload() -> dict[str, Any]:
                 "additive_rmse_nats": a_rmse,
                 "fixed_rmse_nats": f_rmse,
                 "multi_index_rmse_nats": mi_rmse,
+                "vector_vector_supported": vv_supported,
+                "vector_vector_rmse_nats": vv_rmse,
+                "vector_vector_null_rmse_nats": vv_null_rmse,
+                "vector_vector_null_bias_nats": vv_null_bias,
+                "vector_vector_count": len(vv_rows),
                 "models_null_rmse_nats": suite_metrics["fitted-models"]["null_rmse_nats"],
                 "additive_null_rmse_nats": suite_metrics["additive-noise"]["null_rmse_nats"],
                 "fixed_null_rmse_nats": suite_metrics["fixed-width"]["null_rmse_nats"],
@@ -407,6 +432,69 @@ def build_payload() -> dict[str, Any]:
         if chosen is not None:
             multi_index_frontier.append(chosen)
 
+    # Build vector-vector matrix (13 vector-capable methods x 8 cases) and frontier
+    vector_vector_matrix: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    vector_vector_frontier: list[dict[str, Any]] = []
+    vv_null_by_method = {
+        row["method"]: row["vector_vector_null_rmse_nats"] for row in leaderboard
+    }
+
+    for case_info in benchmarks_catalog["vector_vector_cases"]:
+        c_id = case_info["id"]
+        best_entry = None
+        best_cal_entry = None
+        for m_id in methods_seen:
+            if m_id not in vector_methods_seen:
+                continue
+            c_rows = [r for r in vector_rows if r["method"] == m_id and r["case"] == c_id]
+            est_vals = [r["mi_nats"] for r in c_rows]
+            err_vals = [r["error_nats"] for r in c_rows]
+            truth = c_rows[0]["true_mi_nats"]
+            mean_est = mean(est_vals)
+            bias = mean(err_vals)
+            c_rmse = rmse(err_vals)
+            c_mae = mae(err_vals)
+            sd = statistics.stdev(est_vals) if len(est_vals) > 1 else 0.0
+            rel_err_pct = (100.0 * bias / truth) if truth > 0.0 else None
+
+            cell = {
+                "true_mi_nats": truth,
+                "true_linfoot_rho": linfoot_rho(truth),
+                "mean_mi_nats": mean_est,
+                "mean_linfoot_rho": linfoot_rho(mean_est),
+                "bias_nats": bias,
+                "rmse_nats": c_rmse,
+                "mae_nats": c_mae,
+                "sd_nats": sd,
+                "signed_rel_error_pct": rel_err_pct,
+                "replicates": est_vals,
+            }
+            vector_vector_matrix[m_id][c_id] = cell
+            cand = {
+                "case": c_id,
+                "case_name": case_info["name"],
+                "true_mi_nats": truth,
+                "true_linfoot_rho": linfoot_rho(truth),
+                "winner_method": m_id,
+                "winner_name": method_meta[m_id]["name"],
+                "winner_family": method_meta[m_id]["family"],
+                "winner_null_rmse_nats": vv_null_by_method[m_id],
+                "mean_mi_nats": mean_est,
+                "rmse_nats": c_rmse,
+                "bias_nats": bias,
+                "signed_rel_error_pct": rel_err_pct,
+                "challenge": case_info["challenge"],
+            }
+            if best_entry is None or c_rmse < best_entry["rmse_nats"]:
+                best_entry = cand
+            if (vv_null_by_method[m_id] is not None and vv_null_by_method[m_id] < 0.05) and (
+                best_cal_entry is None or c_rmse < best_cal_entry["rmse_nats"]
+            ):
+                best_cal_entry = cand
+        chosen = best_cal_entry or best_entry
+        if chosen is not None:
+            vector_vector_frontier.append(chosen)
+
     # Build additive-noise curves: channel -> method -> list of points by x_features
     additive_curves: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
         lambda: defaultdict(list)
@@ -501,6 +589,7 @@ def build_payload() -> dict[str, Any]:
                 "additive_rmse_nats": entry["additive_rmse_nats"],
                 "fixed_rmse_nats": entry["fixed_rmse_nats"],
                 "multi_index_rmse_nats": entry["multi_index_rmse_nats"],
+                "vector_vector_rmse_nats": entry["vector_vector_rmse_nats"],
                 "null_rmse_nats": entry["overall_null_rmse_nats"],
                 "is_record": is_record,
                 "frontier_rmse_nats": best_so_far,
@@ -513,11 +602,15 @@ def build_payload() -> dict[str, Any]:
             "protocol_status": "Public Development Benchmark",
             "snapshot_date": "2026-12-31",
             "maintainer": "Jeremy Couthures",
-            "total_evaluations": len(all_rows),
+            "total_evaluations": len(all_rows) + len(vector_rows),
+            "core_evaluations": len(all_rows),
+            "vector_vector_evaluations": len(vector_rows),
             "method_count": len(leaderboard),
-            "suite_count": 4,
+            "vector_method_count": len(vector_methods_seen),
+            "suite_count": 5,
             "replicates_per_condition": 2,
             "coverage_expected": EXPECTED_COVERAGE,
+            "vector_coverage_expected": EXPECTED_VECTOR_COVERAGE,
             "manifest": manifest_summary,
         },
         "leaderboard": leaderboard,
@@ -527,6 +620,8 @@ def build_payload() -> dict[str, Any]:
         "per_case_frontier": per_case_frontier,
         "multi_index_matrix": {m: dict(v) for m, v in multi_index_matrix.items()},
         "multi_index_frontier": multi_index_frontier,
+        "vector_vector_matrix": {m: dict(v) for m, v in vector_vector_matrix.items()},
+        "vector_vector_frontier": vector_vector_frontier,
         "additive_curves": {ch: dict(v) for ch, v in additive_curves.items()},
         "fixed_curves": {ch: dict(v) for ch, v in fixed_curves.items()},
         "benchmarks": benchmarks_catalog,
@@ -604,10 +699,12 @@ def main() -> int:
         "multi_index_rmse_nats",
         "additive_rmse_nats",
         "fixed_rmse_nats",
+        "vector_vector_rmse_nats",
         "models_null_rmse_nats",
         "multi_index_null_rmse_nats",
         "additive_null_rmse_nats",
         "fixed_null_rmse_nats",
+        "vector_vector_null_rmse_nats",
         "coverage_count",
         "coverage_expected",
         "verification_status",

@@ -22,7 +22,8 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
         <p className="text-sm sm:text-base text-[var(--ink-secondary)] leading-relaxed max-w-3xl">
           Suppose you have <MathTex latex="N" /> paired samples <MathTex latex="(x_i, y_i)" /> where{" "}
           <MathTex latex="X \in \mathbb{R}^{d_x}" /> has up to 1,024 features and{" "}
-          <MathTex latex="Y" /> is a single scalar. How accurately can you measure the amount of
+          <MathTex latex="Y" /> is either a scalar (<MathTex latex="d_y = 1" />) or a concept
+          vector (<MathTex latex="d_y = 16" />). How accurately can you measure the amount of
           shared information between <MathTex latex="X" /> and <MathTex latex="Y" />?
         </p>
       </header>
@@ -193,7 +194,7 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
             </div>
             <p className="leading-relaxed">
               On the leaderboard, you can switch to{" "}
-              <MathTex latex="(\mathrm{RMSE}_1 \cdot \mathrm{RMSE}_2 \cdot \mathrm{RMSE}_3)^{1/3}" />{" "}
+              <MathTex latex="(\prod_{s=1}^{4} \mathrm{RMSE}_s)^{1/4}" />{" "}
               or worst-suite max RMSE. Equal-suite RMSE is the default because a geometric mean can
               drop toward zero if one suite has tiny error while others fail.
             </p>
@@ -225,15 +226,16 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="font-editorial text-2xl font-semibold">
-            4. The Four Suites and Ground-Truth Formulas
+            4. The Five Benchmark Suites and Ground-Truth Formulas
           </h2>
           <p className="text-sm text-[var(--ink-secondary)]">
             Every estimator receives the exact same seeded arrays, checked with SHA-256 dataset
-            hashes.
+            hashes. The first four suites form the core vector-scalar ranking (16 methods); the
+            fifth is a dedicated vector-vector track (13 vector-capable methods).
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           {data.benchmarks.suites.map((s) => (
             <div key={s.id} className="surface-card rounded-xl p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -317,6 +319,44 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
                       </span>
                     )}
                   </div>
+                </div>
+                <div className="lg:col-span-5 text-xs overflow-x-auto">
+                  <MathTex latex={c.formula_latex} />
+                  <p className="text-[var(--ink-secondary)] mt-1 leading-relaxed">{c.challenge}</p>
+                </div>
+                <div className="lg:col-span-4 lg:text-right font-mono-num text-xs space-y-0.5">
+                  <div className="font-semibold text-[var(--ink-primary)]">
+                    Truth: {formatNum(convertMiValue(c.true_mi_nats, unit), 6)} {uLabel}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">
+                    <MathTex latex="\rho_I" /> = {formatNum(linfootRho(c.true_mi_nats), 4)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 8 Vector-Vector Cases Table */}
+        <div className="surface-card rounded-2xl overflow-hidden">
+          <div className="px-5 py-3.5 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide">
+              Eight Vector-Vector Track Cases (
+              <MathTex latex="N = 20{,}000,\; d_x = 1{,}024,\; d_y = 16" />)
+            </span>
+            <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+              Dedicated track for 13 vector-capable estimators (scalar-Y methods excluded)
+            </span>
+          </div>
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {data.benchmarks.vector_vector_cases.map((c) => (
+              <div
+                key={c.id}
+                className="p-4 sm:px-5 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
+              >
+                <div className="lg:col-span-3">
+                  <div className="font-semibold text-sm">{c.name}</div>
+                  <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">{c.id}</div>
                 </div>
                 <div className="lg:col-span-5 text-xs overflow-x-auto">
                   <MathTex latex={c.formula_latex} />

@@ -97,7 +97,7 @@ export function MethodDrawer({
             <div className="font-mono-num text-lg font-semibold mt-0.5">
               {formatNum(convertErrorScale(entry.overall_geom_mean_rmse_nats, unit), 4)}
             </div>
-            <div className="text-[10px] text-[var(--ink-muted)]">{eLabel} (3 suites)</div>
+            <div className="text-[10px] text-[var(--ink-muted)]">{eLabel} (4 suites)</div>
           </div>
           <div className="p-3 rounded-lg subtle-panel">
             <div className="text-[11px] text-[var(--ink-muted)]">

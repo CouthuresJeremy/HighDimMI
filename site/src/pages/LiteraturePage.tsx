@@ -31,20 +31,22 @@ export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) 
   }, [data.literature.papers, category]);
 
   const recordMilestones = useMemo(() => {
-    const getVal = (p: (typeof data.historical_points)[number]) => {
+    const getVal = (p: (typeof data.historical_points)[number]): number | null => {
       if (historyMetric === "models") return p.models_rmse_nats;
       if (historyMetric === "multi-index") return p.multi_index_rmse_nats;
       if (historyMetric === "additive") return p.additive_rmse_nats;
       if (historyMetric === "fixed") return p.fixed_rmse_nats;
+      if (historyMetric === "vector-vector") return p.vector_vector_rmse_nats;
       return p.overall_rmse_nats;
     };
-    const ordered = [...data.historical_points].sort((a, b) =>
-      a.year !== b.year ? a.year - b.year : getVal(a) - getVal(b)
+    const valid = data.historical_points.filter((p) => getVal(p) !== null);
+    const ordered = [...valid].sort((a, b) =>
+      a.year !== b.year ? a.year - b.year : (getVal(a) ?? 0) - (getVal(b) ?? 0)
     );
     let best = Number.POSITIVE_INFINITY;
     const recs: Array<{ pt: (typeof ordered)[number]; score: number }> = [];
     for (const pt of ordered) {
-      const s = getVal(pt);
+      const s = getVal(pt) ?? 0;
       if (s < best - 1e-12) {
         best = s;
         recs.push({ pt, score: s });
@@ -62,7 +64,9 @@ export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) 
           ? "Additive Noise (16 to 1,024)"
           : historyMetric === "fixed"
             ? "Fixed-Width Sparsity"
-            : "Overall Equal-Suite Average (4 Suites)";
+            : historyMetric === "vector-vector"
+              ? "Vector-Vector Track (1,024 X, 16 Y)"
+              : "Overall Equal-Suite Average (4 Core Suites)";
 
   return (
     <div className="space-y-10 max-w-5xl mx-auto">

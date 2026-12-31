@@ -3,7 +3,13 @@ import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import type { HistoricalPoint, UnitMode } from "../types";
 import { convertErrorScale, errorUnitLabel, formatNum } from "../utils/metrics";
 
-export type HistoryMetric = "overall" | "models" | "multi-index" | "additive" | "fixed";
+export type HistoryMetric =
+  | "overall"
+  | "models"
+  | "multi-index"
+  | "additive"
+  | "fixed"
+  | "vector-vector";
 
 interface HistoryChartProps {
   points: HistoricalPoint[];
@@ -25,6 +31,8 @@ const HISTORY_SUITE_HINTS: Record<HistoryMetric, string> = {
     "Additive Noise (16 to 1,024 features): shows steady progress keeping estimates stable as junk columns are added.",
   fixed:
     "Fixed Width (1,024 total features, signal squeezed into fewer columns): Separate Gaussian Flow (2024) leads this track.",
+  "vector-vector":
+    "Vector-Vector Track (1,024 X features paired with 16 Y features, 13 vector-capable methods): tests multi-dimensional concepts, nonlinear bijections, and high-MI subspaces.",
 };
 
 interface ViewBoxBounds {
@@ -60,24 +68,26 @@ export function HistoryChart({
 
   const eLabel = errorUnitLabel(unit);
 
-  const getScore = (pt: HistoricalPoint): number => {
+  const getScore = (pt: HistoricalPoint): number | null => {
     if (metric === "models") return pt.models_rmse_nats;
     if (metric === "multi-index") return pt.multi_index_rmse_nats;
     if (metric === "additive") return pt.additive_rmse_nats;
     if (metric === "fixed") return pt.fixed_rmse_nats;
+    if (metric === "vector-vector") return pt.vector_vector_rmse_nats;
     return pt.overall_rmse_nats;
   };
 
   const { years, enriched, frontierSteps, defaultBounds } = useMemo(() => {
-    const uniqYears = Array.from(new Set(points.map((p) => p.year))).sort((a, b) => a - b);
-    const ordered = [...points].sort((a, b) => {
+    const validPoints = points.filter((p) => getScore(p) !== null);
+    const uniqYears = Array.from(new Set(validPoints.map((p) => p.year))).sort((a, b) => a - b);
+    const ordered = [...validPoints].sort((a, b) => {
       if (a.year !== b.year) return a.year - b.year;
-      return getScore(a) - getScore(b);
+      return (getScore(a) ?? 0) - (getScore(b) ?? 0);
     });
 
     let best = Number.POSITIVE_INFINITY;
     const withRec = ordered.map((pt) => {
-      const val = getScore(pt);
+      const val = getScore(pt) ?? 0;
       const isRec = val < best - 1e-12;
       if (isRec) best = val;
       return { pt, val, isRec, xIdx: uniqYears.indexOf(pt.year) };
@@ -298,6 +308,7 @@ export function HistoryChart({
                 { id: "multi-index", label: "Multi-Idx" },
                 { id: "additive", label: "Additive" },
                 { id: "fixed", label: "Fixed Width" },
+                { id: "vector-vector", label: "Vec-Vec" },
               ] as Array<{ id: HistoryMetric; label: string }>
             ).map((m) => (
               <button
@@ -377,7 +388,8 @@ export function HistoryChart({
             </div>
             <div className="font-mono-num text-[11px] flex items-center gap-3 shrink-0">
               <span>
-                RMSE: <strong>{formatNum(convertErrorScale(getScore(hovered), unit), 4)}</strong>{" "}
+                RMSE:{" "}
+                <strong>{formatNum(convertErrorScale(getScore(hovered) ?? 0, unit), 4)}</strong>{" "}
                 {eLabel}
               </span>
               <span className="text-[var(--ink-muted)] hidden sm:inline">

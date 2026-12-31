@@ -56,6 +56,17 @@
       "methods_linked": ["ksg"]
     },
     {
+      "id": "arellanovalle2013",
+      "year": 2013,
+      "authors": "Reinaldo B. Arellano-Valle, Javier E. Contreras-Reyes & Marc G. Genton",
+      "title": "Shannon Entropy and Mutual Information for Multivariate Skew-Elliptical Distributions",
+      "venue": "Scandinavian Journal of Statistics",
+      "category": "Elliptical Models",
+      "url": "https://doi.org/10.1111/j.1467-9469.2011.00774.x",
+      "summary": "Derived closed-form mutual information for multivariate elliptical Student-t distributions, separating Gaussian scatter MI from the shared heavy-tail term.",
+      "methods_linked": ["student-t"]
+    },
+    {
       "id": "ince2017",
       "year": 2017,
       "authors": "Robin A. A. Ince et al.",
@@ -140,8 +151,8 @@
       "venue": "HighDimMI Benchmark",
       "category": "Benchmarks",
       "url": "https://github.com/CouthuresJeremy/HighDimMI",
-      "summary": "Adds wide vector-scalar stress tests (N = 20,000, d_x = 1,024), noise-invariance sweeps, SHA-256 dataset checks, and analytical partitioned-copula and flow estimators.",
-      "methods_linked": ["partitioned-copula", "partitioned-flow", "product-partition", "gaussian-flow", "joint-flow", "student-t"]
+      "summary": "Adds wide vector-scalar and vector-vector stress tests (N = 20,000, d_x = 1,024), noise-invariance sweeps, SHA-256 dataset checks, and analytical partitioned-copula and flow estimators.",
+      "methods_linked": ["partitioned-copula", "partitioned-flow", "product-partition", "screened"]
     }
   ],
   "benchmark_history": [
@@ -202,8 +213,8 @@
     {
       "name": "HighDimMI (2026)",
       "repo": "https://github.com/CouthuresJeremy/HighDimMI",
-      "focus": "Wide vector-scalar tasks (d_x = 1,024, N = 20,000), noise-invariance sweeps, null calibration, and analytical fitted models.",
-      "max_dim": "d_x = 1,024 (scalar Y)",
+      "focus": "Wide vector-scalar (d_x = 1,024, d_y = 1) and vector-vector (d_x = 1,024, d_y = 16) tasks at N = 20,000, noise-invariance sweeps, null calibration, and analytical fitted models.",
+      "max_dim": "d_x = 1,024, d_y up to 16",
       "format": "Python package + SHA-256 manifest + web leaderboard + GitHub PR checks",
       "live_leaderboard": "Yes (Maintainer verified)"
     }

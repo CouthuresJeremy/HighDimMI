@@ -55,6 +55,9 @@ export function getPrimaryScoreNats(
   if (suite === "multi-index") return entry.multi_index_rmse_nats;
   if (suite === "additive-noise") return entry.additive_rmse_nats;
   if (suite === "fixed-width") return entry.fixed_rmse_nats;
+  if (suite === "vector-vector") {
+    return entry.vector_vector_rmse_nats ?? Number.POSITIVE_INFINITY;
+  }
   if (aggregation === "geom-mean") return entry.overall_geom_mean_rmse_nats;
   if (aggregation === "max-suite") return entry.overall_max_suite_rmse_nats;
   return entry.overall_equal_suite_rmse_nats;
@@ -65,6 +68,9 @@ export function getNullRmseForSuite(entry: LeaderboardEntry, suite: SuiteTab): n
   if (suite === "multi-index") return entry.multi_index_null_rmse_nats;
   if (suite === "additive-noise") return entry.additive_null_rmse_nats;
   if (suite === "fixed-width") return entry.fixed_null_rmse_nats;
+  if (suite === "vector-vector") {
+    return entry.vector_vector_null_rmse_nats ?? Number.POSITIVE_INFINITY;
+  }
   return entry.overall_null_rmse_nats;
 }
 

@@ -53,6 +53,7 @@ export function MethodPage({
 
   const fittedRow = data.fitted_matrix[entry.method];
   const multiRow = data.multi_index_matrix[entry.method];
+  const vectorRow = data.vector_vector_matrix[entry.method];
   const paper = data.literature.papers.find((p) => p.id === entry.paper_id);
   const peerMethods = data.leaderboard.filter(
     (m) => m.family === entry.family && m.method !== entry.method
@@ -128,7 +129,7 @@ export function MethodPage({
         </div>
 
         {/* KPI Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 pt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 pt-2">
           {[
             {
               label: "Equal-Suite RMSE",
@@ -161,9 +162,20 @@ export function MethodPage({
               sub: eLabel,
             },
             {
+              label: "Vector-Vector",
+              val:
+                entry.vector_vector_rmse_nats !== null
+                  ? formatNum(convertErrorScale(entry.vector_vector_rmse_nats, unit), 4)
+                  : "Scalar-Y",
+              sub:
+                entry.vector_vector_rmse_nats !== null
+                  ? `${eLabel} (16-D Y)`
+                  : "1-D Y only",
+            },
+            {
               label: "Null RMSE (I=0)",
               val: formatNum(convertErrorScale(entry.overall_null_rmse_nats, unit), 4),
-              sub: `${entry.coverage_count}/${entry.coverage_expected} runs`,
+              sub: `${entry.coverage_count}/${entry.coverage_expected} core`,
             },
           ].map((k) => (
             <div key={k.label} className="p-3 rounded-xl subtle-panel">
@@ -347,6 +359,79 @@ export function MethodPage({
               </tbody>
             </table>
           </div>
+        </section>
+      )}
+
+      {/* Vector-Vector 8-case table */}
+      {vectorRow ? (
+        <section className="surface-card rounded-2xl overflow-hidden">
+          <div className="px-5 py-3.5 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-editorial text-xl font-semibold">
+              Vector-Vector Track Results (
+              <MathTex latex="N = 20{,}000,\; d_x = 1{,}024,\; d_y = 16" />)
+            </h2>
+            <span className="font-mono-num text-xs text-[var(--ink-muted)]">
+              Estimates in {uLabel} · RMSE in {eLabel}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="border-b border-[var(--border-hairline)] text-[var(--ink-muted)] text-left">
+                <tr>
+                  <th className="py-2.5 px-4 font-medium">Case</th>
+                  <th className="py-2.5 px-3 text-right font-medium">True MI ({uLabel})</th>
+                  <th className="py-2.5 px-3 text-right font-medium">Mean Estimate</th>
+                  <th className="py-2.5 px-3 text-right font-medium">Replicates</th>
+                  <th className="py-2.5 px-3 text-right font-medium">Signed Rel. Bias</th>
+                  <th className="py-2.5 px-4 text-right font-medium">RMSE ({eLabel})</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {data.benchmarks.vector_vector_cases.map((c) => {
+                  const cell = vectorRow[c.id];
+                  if (!cell) return null;
+                  return (
+                    <tr key={c.id} className="hover:bg-[var(--bg-subtle)]/50">
+                      <td className="py-2.5 px-4">
+                        <div className="font-semibold text-[var(--ink-primary)]">{c.name}</div>
+                        <div className="font-mono-num text-[10px] text-[var(--ink-muted)]">
+                          {c.id}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono-num text-[var(--ink-muted)]">
+                        {formatNum(convertMiValue(cell.true_mi_nats, unit), 4)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono-num font-medium">
+                        {formatNum(convertMiValue(cell.mean_mi_nats, unit), 4)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono-num text-[var(--ink-muted)]">
+                        [
+                        {cell.replicates
+                          .map((r) => formatNum(convertMiValue(r, unit), 3))
+                          .join(", ")}
+                        ]
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono-num">
+                        {cell.signed_rel_error_pct === null
+                          ? `${formatSigned(convertErrorScale(cell.bias_nats, unit), 4)} ${eLabel}`
+                          : `${formatSigned(cell.signed_rel_error_pct, 1)}%`}
+                      </td>
+                      <td className="py-2.5 px-4 text-right font-mono-num font-semibold">
+                        {formatNum(convertErrorScale(cell.rmse_nats, unit), 4)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : (
+        <section className="surface-card rounded-2xl p-5 text-xs text-[var(--ink-secondary)]">
+          <strong>Vector-Vector Track (<MathTex latex="d_y = 16" />):</strong>{" "}
+          {entry.name} is designed strictly for scalar targets (<MathTex latex="d_y = 1" />), so it
+          is not evaluated on the Vector-Vector track. Its Overall ranking across the 4 core
+          vector-scalar suites is unaffected.
         </section>
       )}
 

@@ -49,6 +49,13 @@ const SHORT_CASE_LABELS: Record<string, string> = {
   "radial-8": "Radial-8",
   "correlated-anisotropic": "Aniso.",
   "high-mi-channel": "High-MI 3",
+  "low-rank-gaussian": "Low-Rank",
+  "nonlinear-bijection": "Bijection",
+  "multi-channel-nongaussian": "3 Non-G.",
+  "vector-parity-4": "Parity-4",
+  "concept-subspace-noisy": "Concept-8",
+  "shared-student-t": "Joint t",
+  "high-mi-subspace": "High-MI 4",
 };
 
 function lerp(a: number, b: number, t: number): number {
@@ -112,7 +119,7 @@ function heatColor(
 
 export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPageProps) {
   const [tab, setTab] = useState<ExplorerTab>("heatmap");
-  const [matrixSuite, setMatrixSuite] = useState<"fitted" | "multi">("fitted");
+  const [matrixSuite, setMatrixSuite] = useState<"fitted" | "multi" | "vector">("fitted");
   const [noiseSuite, setNoiseSuite] = useState<"additive" | "fixed">("additive");
   const [channelId, setChannelId] = useState<string>("clayton");
   const [activeMethods, setActiveMethods] = useState<string[]>(DEFAULT_NOISE_METHODS);
@@ -192,8 +199,19 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
   const activeCases =
     matrixSuite === "fitted"
       ? data.benchmarks.fitted_model_cases
-      : data.benchmarks.multi_index_cases;
-  const activeMatrix = matrixSuite === "fitted" ? data.fitted_matrix : data.multi_index_matrix;
+      : matrixSuite === "multi"
+        ? data.benchmarks.multi_index_cases
+        : data.benchmarks.vector_vector_cases;
+  const activeMatrix =
+    matrixSuite === "fitted"
+      ? data.fitted_matrix
+      : matrixSuite === "multi"
+        ? data.multi_index_matrix
+        : data.vector_vector_matrix;
+  const activeMethodsRows =
+    matrixSuite === "vector"
+      ? data.leaderboard.filter((m) => m.vector_vector_supported)
+      : data.leaderboard;
 
   const hoveredInfo = hoverCell
     ? {
@@ -267,9 +285,10 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
             <div>
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="font-editorial text-xl font-semibold">
-                  Signed Relative Error Heatmap (16 Methods × 9 Cases)
+                  Signed Relative Error Heatmap ({activeMethodsRows.length} Methods ×{" "}
+                  {activeCases.length} Cases)
                 </h2>
-                <div className="flex p-0.5 rounded-lg subtle-panel text-xs">
+                <div className="flex flex-wrap p-0.5 rounded-lg subtle-panel text-xs">
                   <button
                     type="button"
                     onClick={() => {
@@ -297,6 +316,20 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                     }`}
                   >
                     Hard &amp; Multi-Index (9)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMatrixSuite("vector");
+                      setHoverCell(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-medium cursor-pointer ${
+                      matrixSuite === "vector"
+                        ? "surface-card text-[var(--ink-primary)] shadow-xs"
+                        : "text-[var(--ink-muted)]"
+                    }`}
+                  >
+                    Vector-Vector (8)
                   </button>
                 </div>
               </div>
@@ -390,7 +423,7 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                 </tr>
               </thead>
               <tbody>
-                {data.leaderboard.map((m) => (
+                {activeMethodsRows.map((m) => (
                   <tr key={m.method}>
                     <td className="py-1 px-1.5">
                       <button
@@ -879,6 +912,17 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                 >
                   Hard &amp; Multi-Index
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setMatrixSuite("vector")}
+                  className={`px-2.5 py-1 rounded-md font-medium cursor-pointer ${
+                    matrixSuite === "vector"
+                      ? "surface-card text-[var(--ink-primary)]"
+                      : "text-[var(--ink-muted)]"
+                  }`}
+                >
+                  Vector-Vector (8)
+                </button>
               </div>
             </div>
             <div className="space-y-4">
@@ -913,7 +957,21 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                       {compareMethods.map((mId, idx) => {
                         const cell = activeMatrix[mId]?.[c.id];
                         const mName = data.leaderboard.find((r) => r.method === mId)?.name ?? mId;
-                        if (!cell) return null;
+                        if (!cell) {
+                          return (
+                            <div key={mId} className="flex items-center gap-3 text-xs opacity-60">
+                              <span className="w-36 truncate text-[var(--ink-secondary)]">
+                                {mName}
+                              </span>
+                              <div className="flex-1 text-[11px] font-mono-num text-[var(--ink-muted)]">
+                                Scalar-Y only (not evaluated on 16-D targets)
+                              </div>
+                              <span className="w-16 text-right font-mono-num text-[11px] text-[var(--ink-muted)]">
+                                N/A
+                              </span>
+                            </div>
+                          );
+                        }
                         const estDisp = convertMiValue(cell.mean_mi_nats, unit);
                         const valPct = toPct(estDisp);
                         const barLeft = Math.min(zeroPct, valPct);

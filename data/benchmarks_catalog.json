@@ -49,6 +49,18 @@
       "replicates": 2,
       "conditions": 9,
       "description": "Nine exact-MI stress cases (N = 20,000, d_x = 1,024, d_y = 1): six multi-index interactions where no single 1-D projection suffices, correlated power-law features, a high-MI (3.0 nats) channel, and an independent null control."
+    },
+    {
+      "id": "vector-vector",
+      "name": "Vector-Vector Track",
+      "short_name": "Vec-Vec",
+      "seed": 73,
+      "n_samples": 20000,
+      "x_features": 1024,
+      "y_features": 16,
+      "replicates": 2,
+      "conditions": 8,
+      "description": "Dedicated vector-vector track (N = 20,000, d_x = 1,024, d_y = 16) testing 13 vector-capable estimators on multi-dimensional linear, nonlinear bijection, mixed non-Gaussian, XOR parity, correlated concept subspace, heavy-tail Student-t, and high-MI (4.0 nats) channels."
     }
   ],
   "fitted_model_cases": [
@@ -215,6 +227,64 @@
       "true_mi_nats": 3.0,
       "formula_latex": "S = \\frac{1}{\\sqrt d}\\sum X_j,\\; Y = \\sqrt{1-e^{-6}}\\,S + e^{-3}\\varepsilon \\implies I = 3.0\\text{ nats}",
       "challenge": "Near-deterministic high-MI regime (rho_I = 0.9988) above the ln(6) = 1.79 ceiling of 6-region discrete partitions."
+    }
+  ],
+  "vector_vector_cases": [
+    {
+      "id": "independent",
+      "name": "Independent (Null)",
+      "true_mi_nats": 0.0,
+      "formula_latex": "X \\perp Y,\\; d_x = 1{,}024,\\; d_y = 16 \\implies I(X; Y) = 0",
+      "challenge": "Tests finite-sample null bias across 16 target dimensions. Unregularized Gaussian MI inflates by roughly d_x d_y / (2N) ~ 0.41 nats."
+    },
+    {
+      "id": "low-rank-gaussian",
+      "name": "Low-Rank Gaussian (r=4)",
+      "true_mi_nats": 1.346689106527531,
+      "formula_latex": "r = 4,\\; \\rho_j = 0.7 \\implies I = -\\tfrac{r}{2}\\ln(1 - \\rho^2) = 1.3467\\text{ nats}",
+      "challenge": "Four orthogonal correlated pairs rotated densely across 1,024 X features and 16 Y features; any 1-D projection sees at most 25% of MI."
+    },
+    {
+      "id": "nonlinear-bijection",
+      "name": "Dual Nonlinear Bijection",
+      "true_mi_nats": 1.346689106527531,
+      "formula_latex": "\\tilde{X} = f(X),\\; \\tilde{Y} = g(Y) \\text{ invertible} \\implies I(\\tilde{X}; \\tilde{Y}) = I(X; Y)",
+      "challenge": "Same rank-4 latent Gaussian wrapped in exact invertible shears and monotone warps on both X and Y."
+    },
+    {
+      "id": "multi-channel-nongaussian",
+      "name": "3 Non-Gaussian Channels",
+      "true_mi_nats": 1.2690563584112833,
+      "formula_latex": "I = I_{t(\\nu=3,\\rho=0.6)} + I_{\\mathrm{Clayton}(\\theta=2)} + I_{\\mathrm{vM}(\\kappa=2)} = 1.2691\\text{ nats}",
+      "challenge": "Student-t, Clayton, and wrapped von Mises channels mixed across all 16 rotated Y dimensions with exact additive MI."
+    },
+    {
+      "id": "vector-parity-4",
+      "name": "4-Bit Vector Parity",
+      "true_mi_nats": 1.978527748856291,
+      "formula_latex": "B_j = \\mathbf{1}\\{X_{a_j} X_{b_j} > 0\\},\\; j=1..4,\\; q=0.05 \\implies I = 4\\,I_{\\mathrm{BSC}}(q)",
+      "challenge": "Four disjoint XOR feature pairs drive four rotated noisy bits in Y. Zero linear correlation between X and Y."
+    },
+    {
+      "id": "concept-subspace-noisy",
+      "name": "Concept Subspace (8-D)",
+      "true_mi_nats": 2.0,
+      "formula_latex": "X = (Z\\odot\\sigma)Q_X^\\top,\\; \\sigma_j = j^{-0.5},\\; 8\\text{ modes} \\times 0.25\\text{ nats} = 2.0",
+      "challenge": "Correlated power-law activations paired with a noisy 8-D mid-variance concept subspace in Y, mirroring representation interpretability."
+    },
+    {
+      "id": "shared-student-t",
+      "name": "Joint Elliptical Student-t",
+      "true_mi_nats": 1.8984988101306044,
+      "formula_latex": "(X, Y) \\sim t_{\\nu=3}(0, \\Sigma),\\; r=4,\\; \\rho=0.6 \\implies I = I_{\\mathrm{Gauss}} + \\Delta_{\\mathrm{tail}}",
+      "challenge": "Shared heavy-tail radial scale across all 1,040 coordinates adds 1.01 nats of pure tail MI on top of 0.89 nats of scatter MI."
+    },
+    {
+      "id": "high-mi-subspace",
+      "name": "High-MI Subspace (4 nats)",
+      "true_mi_nats": 4.0,
+      "formula_latex": "r = 8,\\; 0.5\\text{ nats/channel} \\implies I = 4.0\\text{ nats}\\; (\\rho_I = 0.9998)",
+      "challenge": "Eight strong orthogonal channels embedded across 1,024 x 16 dimensions, testing scalability well above 1-D and partition limits."
     }
   ]
 }

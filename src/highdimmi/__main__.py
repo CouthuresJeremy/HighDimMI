@@ -20,6 +20,11 @@ from .estimators import (
 )
 from .model_benchmarks import MODEL_CASES, run_model_benchmarks
 from .multi_index_benchmarks import MULTI_INDEX_CASES, run_multi_index_benchmarks
+from .vector_vector_benchmarks import (
+    VECTOR_CASES,
+    VECTOR_METHODS,
+    run_vector_vector_benchmarks,
+)
 from .noise_benchmarks import (
     ACTIVE_COUNTS,
     CASES as NOISE_CASES,
@@ -199,6 +204,10 @@ def main(argv=None):
         "benchmark-multi-index",
         help="Compare all estimators on multi-index exact-MI challenges plus a null control.",
     )
+    vector_vector = commands.add_parser(
+        "benchmark-vector-vector",
+        help="Compare vector-capable estimators on exact-MI vector-vector (d_y > 1) challenges.",
+    )
     for comparison, seed in (
         (scalar, 41),
         (noise, 57),
@@ -217,6 +226,22 @@ def main(argv=None):
         comparison.add_argument(
             "--ksg-backend", choices=("auto", "scipy", "shared"), default="auto"
         )
+    vector_vector.add_argument("--samples", type=int, default=20_000)
+    vector_vector.add_argument("--x-features", type=int, default=1024)
+    vector_vector.add_argument("--y-features", type=int, default=16)
+    vector_vector.add_argument("--repeats", type=int, default=2)
+    vector_vector.add_argument("--folds", type=int, default=3)
+    vector_vector.add_argument("--seed", type=int, default=73)
+    vector_vector.add_argument("--threads", type=int, default=4)
+    vector_vector.add_argument(
+        "--methods", nargs="+", choices=VECTOR_METHODS, default=VECTOR_METHODS
+    )
+    vector_vector.add_argument(
+        "--cases", nargs="+", choices=VECTOR_CASES, default=VECTOR_CASES
+    )
+    vector_vector.add_argument(
+        "--ksg-backend", choices=("auto", "scipy", "shared"), default="auto"
+    )
     scalar.add_argument("--features", type=int, default=1024)
     scalar.add_argument("--cases", nargs="+", choices=CASES, default=CASES)
     noise.add_argument("--active-features", type=int, default=16)
@@ -239,7 +264,15 @@ def main(argv=None):
     multi_index.add_argument(
         "--cases", nargs="+", choices=MULTI_INDEX_CASES, default=MULTI_INDEX_CASES
     )
-    for comparison in (benchmark, scalar, noise, fixed_width, models, multi_index):
+    for comparison in (
+        benchmark,
+        scalar,
+        noise,
+        fixed_width,
+        models,
+        multi_index,
+        vector_vector,
+    ):
         fingerprints = comparison.add_mutually_exclusive_group()
         fingerprints.add_argument(
             "--datasets-only",
@@ -283,6 +316,21 @@ def main(argv=None):
                 benchmark_function,
                 args.samples,
                 args.features,
+                repeats=args.repeats,
+                seed=args.seed,
+                folds=args.folds,
+                threads=args.threads,
+                methods=args.methods,
+                cases=args.cases,
+                ksg_backend=args.ksg_backend,
+            )
+        elif args.command == "benchmark-vector-vector":
+            _write_benchmark(
+                args,
+                run_vector_vector_benchmarks,
+                args.samples,
+                args.x_features,
+                args.y_features,
                 repeats=args.repeats,
                 seed=args.seed,
                 folds=args.folds,

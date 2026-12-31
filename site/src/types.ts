@@ -5,6 +5,7 @@ export type SuiteTab =
   | "multi-index"
   | "additive-noise"
   | "fixed-width"
+  | "vector-vector"
   | "frontier";
 export type AggregationMode = "equal-suite" | "geom-mean" | "max-suite";
 export type PageId =
@@ -40,6 +41,11 @@ export interface LeaderboardEntry {
   additive_rmse_nats: number;
   fixed_rmse_nats: number;
   multi_index_rmse_nats: number;
+  vector_vector_supported: boolean;
+  vector_vector_rmse_nats: number | null;
+  vector_vector_null_rmse_nats: number | null;
+  vector_vector_null_bias_nats: number | null;
+  vector_vector_count: number;
   models_null_rmse_nats: number;
   additive_null_rmse_nats: number;
   fixed_null_rmse_nats: number;
@@ -153,6 +159,7 @@ export interface HistoricalPoint {
   additive_rmse_nats: number;
   fixed_rmse_nats: number;
   multi_index_rmse_nats: number;
+  vector_vector_rmse_nats: number | null;
   null_rmse_nats: number;
   is_record: boolean;
   frontier_rmse_nats: number;
@@ -172,10 +179,14 @@ export interface BenchmarkPayload {
     snapshot_date: string;
     maintainer: string;
     total_evaluations: number;
+    core_evaluations: number;
+    vector_vector_evaluations: number;
     method_count: number;
+    vector_method_count: number;
     suite_count: number;
     replicates_per_condition: number;
     coverage_expected: number;
+    vector_coverage_expected: number;
     manifest: {
       total_datasets: number;
       by_suite: Record<string, number>;
@@ -195,6 +206,8 @@ export interface BenchmarkPayload {
   per_case_frontier: FrontierEntry[];
   multi_index_matrix: Record<string, Record<string, FittedCell>>;
   multi_index_frontier: FrontierEntry[];
+  vector_vector_matrix: Record<string, Record<string, FittedCell>>;
+  vector_vector_frontier: FrontierEntry[];
   additive_curves: Record<string, Record<string, NoisePoint[]>>;
   fixed_curves: Record<string, Record<string, NoisePoint[]>>;
   benchmarks: {
@@ -215,6 +228,7 @@ export interface BenchmarkPayload {
     }>;
     fitted_model_cases: BenchmarkCaseMeta[];
     multi_index_cases: BenchmarkCaseMeta[];
+    vector_vector_cases: BenchmarkCaseMeta[];
     noise_channels: NoiseChannelMeta[];
   };
   challenges: ChallengeMeta[];

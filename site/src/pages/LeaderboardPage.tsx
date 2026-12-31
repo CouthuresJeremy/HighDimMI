@@ -55,8 +55,10 @@ const SUITE_EXPLANATIONS: Record<SuiteTab, string> = {
     "Noise-invariance test: 16 informative features stay fixed while we append random junk columns up to 1,024 total features. True MI never changes.",
   "fixed-width":
     "Sparsity test: total width stays fixed at 1,024 features while the exact same signal is squeezed into fewer columns (1,024 down to 1).",
+  "vector-vector":
+    "Dedicated Vector-Vector track (1,024 X features paired with 16 Y features, 8 exact-MI cases): tests 13 vector-capable estimators on multi-dimensional concepts, nonlinear bijections, and high-MI subspaces. The 3 scalar-Y methods are listed as N/A without affecting their Overall score.",
   frontier:
-    "Best individual estimator on each test case, showing clearly that no single method wins on every distribution.",
+    "Best individual estimator on each test case across Fitted Models, Hard & Multi-Index, and Vector-Vector, showing that no single method wins on every distribution.",
 };
 
 const UNIT_EXPLANATIONS: Record<UnitMode, string> = {
@@ -90,7 +92,11 @@ export function LeaderboardPage({
   }, [data.literature.papers]);
 
   const suiteRankMap = useMemo(() => {
-    const ordered = [...data.leaderboard].sort(
+    const eligible =
+      suiteTab === "vector-vector"
+        ? data.leaderboard.filter((m) => m.vector_vector_supported)
+        : data.leaderboard;
+    const ordered = [...eligible].sort(
       (a, b) =>
         getPrimaryScoreNats(a, suiteTab, aggregation) -
         getPrimaryScoreNats(b, suiteTab, aggregation)
@@ -104,7 +110,10 @@ export function LeaderboardPage({
         ? data.leaderboard
         : data.leaderboard.filter((m) => m.family === familyFilter);
     if (calibratedOnly) {
-      filtered = filtered.filter((m) => getNullRmseForSuite(m, suiteTab) < 0.05);
+      filtered = filtered.filter((m) => {
+        const nr = getNullRmseForSuite(m, suiteTab);
+        return Number.isFinite(nr) && nr < 0.05;
+      });
     }
 
     const getVal = (m: LeaderboardEntry): number => {
@@ -127,16 +136,21 @@ export function LeaderboardPage({
     };
 
     return [...filtered].sort((a, b) => {
-      const diff = getVal(a) - getVal(b);
+      const va = getVal(a);
+      const vb = getVal(b);
+      if (!Number.isFinite(va) && !Number.isFinite(vb)) return a.rank - b.rank;
+      if (!Number.isFinite(va)) return 1;
+      if (!Number.isFinite(vb)) return -1;
+      const diff = va - vb;
       return sortAsc ? diff : -diff;
     });
   }, [data.leaderboard, familyFilter, calibratedOnly, sortKey, sortAsc, suiteTab, aggregation]);
 
   const maxBarScore = useMemo(() => {
-    return Math.max(
-      ...data.leaderboard.map((m) => getPrimaryScoreNats(m, suiteTab, aggregation)),
-      0.01
-    );
+    const finiteScores = data.leaderboard
+      .map((m) => getPrimaryScoreNats(m, suiteTab, aggregation))
+      .filter((v) => Number.isFinite(v));
+    return Math.max(...finiteScores, 0.01);
   }, [data.leaderboard, suiteTab, aggregation]);
 
   const handleSort = (key: SortKey) => {
@@ -164,11 +178,13 @@ export function LeaderboardPage({
           ? "Additive RMSE"
           : suiteTab === "fixed-width"
             ? "Fixed-Width RMSE"
-            : aggregation === "geom-mean"
-              ? "Geom. Mean RMSE"
-              : aggregation === "max-suite"
-                ? "Worst-Suite RMSE"
-                : "Equal-Suite RMSE";
+            : suiteTab === "vector-vector"
+              ? "Vec-Vec RMSE"
+              : aggregation === "geom-mean"
+                ? "Geom. Mean RMSE"
+                : aggregation === "max-suite"
+                  ? "Worst-Suite RMSE"
+                  : "Equal-Suite RMSE";
 
   return (
     <div className="space-y-8">
@@ -254,7 +270,7 @@ export function LeaderboardPage({
               {data.meta.total_evaluations.toLocaleString()}
             </div>
             <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-              {data.meta.suite_count} suites · {data.meta.coverage_expected} runs each
+              {data.meta.suite_count} suites · 106 core + {data.meta.vector_coverage_expected} vec-vec
             </div>
           </div>
           <div className="p-3.5 rounded-xl subtle-panel">
@@ -263,7 +279,7 @@ export function LeaderboardPage({
             </div>
             <div className="font-mono-num text-2xl font-semibold mt-1">1,024 × 20k</div>
             <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-              Wide continuous X, scalar Y
+              Scalar Y &amp; Vector Y (<MathTex latex="d_y = 16" />)
             </div>
           </div>
           <div className="p-3.5 rounded-xl subtle-panel">
@@ -292,6 +308,7 @@ export function LeaderboardPage({
                 { id: "multi-index", label: "Hard & Multi-Index (9)" },
                 { id: "additive-noise", label: "Additive Noise" },
                 { id: "fixed-width", label: "Fixed Width" },
+                { id: "vector-vector", label: "Vector-Vector (8)" },
                 { id: "frontier", label: "Per-Case Frontier" },
               ] as Array<{ id: SuiteTab; label: string }>
             ).map((tab) => {
@@ -573,6 +590,66 @@ export function LeaderboardPage({
                 })}
               </div>
             </div>
+
+            <div className="space-y-3">
+              <h2 className="font-editorial text-2xl font-semibold">
+                Vector-Vector Track Frontier (8 Cases, <MathTex latex="d_x = 1{,}024,\; d_y = 16" />)
+              </h2>
+              <p className="text-sm text-[var(--ink-secondary)]">
+                Best null-calibrated vector-capable estimator (<MathTex latex="\text{Null RMSE} < 0.05" />
+                , or lowest RMSE when all methods exceed 0.05) on each multi-dimensional target case.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {data.vector_vector_frontier.map((item) => {
+                  const winnerObj = data.leaderboard.find((m) => m.method === item.winner_method);
+                  return (
+                    <button
+                      key={`vv-${item.case}`}
+                      type="button"
+                      onClick={() => winnerObj && setSelectedMethod(winnerObj)}
+                      className="surface-card rounded-xl p-5 text-left hover:border-[var(--accent-primary)] transition-all flex flex-col justify-between gap-4 cursor-pointer group"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono-num text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                            {item.case}
+                          </span>
+                          <span className="font-mono-num text-xs px-2 py-0.5 rounded subtle-panel">
+                            Truth: {formatNum(convertMiValue(item.true_mi_nats, unit), 4)} {uLabel}
+                          </span>
+                        </div>
+                        <h3 className="font-editorial text-lg font-semibold group-hover:text-[var(--accent-primary)] transition-colors">
+                          {item.case_name}
+                        </h3>
+                        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                          {item.challenge}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-[var(--border-hairline)] flex items-end justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent-verified)] font-medium">
+                            <Award className="w-3.5 h-3.5" />
+                            Track Leader
+                          </div>
+                          <div className="font-semibold text-sm mt-0.5">{item.winner_name}</div>
+                          <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                            Est: {formatNum(convertMiValue(item.mean_mi_nats, unit), 4)} {uLabel}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[10px] text-[var(--ink-muted)] uppercase">RMSE</div>
+                          <div className="font-mono-num text-base font-semibold text-[var(--accent-primary)]">
+                            {formatNum(convertErrorScale(item.rmse_nats, unit), 4)}
+                          </div>
+                          <div className="text-[10px] text-[var(--ink-muted)]">{eLabel}</div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         ) : (
           <div className="surface-card rounded-2xl overflow-hidden shadow-xs">
@@ -665,19 +742,25 @@ export function LeaderboardPage({
                 </thead>
                 <tbody className="divide-y divide-[var(--border-hairline)]">
                   {sortedRows.map((row) => {
+                    const isUnsupportedVV =
+                      suiteTab === "vector-vector" && !row.vector_vector_supported;
                     const primaryRaw = getPrimaryScoreNats(row, suiteTab, aggregation);
                     const primaryDisp = convertErrorScale(primaryRaw, unit);
                     const nullRaw = getNullRmseForSuite(row, suiteTab);
                     const nullDisp = convertErrorScale(nullRaw, unit);
-                    const barPct = Math.min(100, (primaryRaw / maxBarScore) * 100);
-                    const realRank = suiteRankMap[row.method] ?? row.rank;
-                    const isTop3 = realRank <= 3;
+                    const barPct = isUnsupportedVV
+                      ? 0
+                      : Math.min(100, (primaryRaw / maxBarScore) * 100);
+                    const realRank = isUnsupportedVV ? null : (suiteRankMap[row.method] ?? row.rank);
+                    const isTop3 = realRank !== null && realRank <= 3;
 
                     return (
                       <tr
                         key={row.method}
                         onClick={() => setSelectedMethod(row)}
-                        className="hover:bg-[var(--bg-subtle)]/75 transition-colors cursor-pointer group"
+                        className={`hover:bg-[var(--bg-subtle)]/75 transition-colors cursor-pointer group ${
+                          isUnsupportedVV ? "opacity-55" : ""
+                        }`}
                       >
                         <td className="py-3.5 pl-4 pr-2 font-mono-num text-xs">
                           <span
@@ -691,7 +774,7 @@ export function LeaderboardPage({
                                     : "text-[var(--ink-muted)]"
                             }`}
                           >
-                            {realRank}
+                            {realRank ?? "-"}
                           </span>
                         </td>
 
@@ -747,24 +830,30 @@ export function LeaderboardPage({
                         </td>
 
                         <td className="py-3.5 px-3 text-right">
-                          <div className="inline-flex flex-col items-end min-w-[96px]">
-                            <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
-                              {formatNum(primaryDisp, 4)}
+                          {isUnsupportedVV ? (
+                            <span className="font-mono-num text-xs px-2 py-0.5 rounded subtle-panel text-[var(--ink-muted)]">
+                              Scalar-Y only
                             </span>
-                            <div className="w-24 h-1.5 rounded-full bg-[var(--bg-subtle)] mt-1 overflow-hidden">
-                              <div
-                                className="h-full rounded-full"
-                                style={{
-                                  width: `${barPct}%`,
-                                  backgroundColor:
-                                    realRank === 1
-                                      ? "var(--accent-verified)"
-                                      : "var(--accent-primary)",
-                                  opacity: 0.78,
-                                }}
-                              />
+                          ) : (
+                            <div className="inline-flex flex-col items-end min-w-[96px]">
+                              <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
+                                {formatNum(primaryDisp, 4)}
+                              </span>
+                              <div className="w-24 h-1.5 rounded-full bg-[var(--bg-subtle)] mt-1 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full"
+                                  style={{
+                                    width: `${barPct}%`,
+                                    backgroundColor:
+                                      realRank === 1
+                                        ? "var(--accent-verified)"
+                                        : "var(--accent-primary)",
+                                    opacity: 0.78,
+                                  }}
+                                />
+                              </div>
                             </div>
-                          </div>
+                          )}
                         </td>
 
                         <td className="py-3.5 px-2.5 text-right font-mono-num text-xs text-[var(--ink-secondary)] hidden md:table-cell">
@@ -781,17 +870,21 @@ export function LeaderboardPage({
                         </td>
 
                         <td className="py-3.5 px-3 text-right font-mono-num text-xs">
-                          <span
-                            className={`inline-flex px-2 py-0.5 rounded-md font-medium ${
-                              nullRaw >= 0.05
-                                ? "bg-red-500/12 text-red-700 dark:text-red-400"
-                                : nullRaw >= 0.01
-                                  ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
-                                  : "verified-soft"
-                            }`}
-                          >
-                            {formatNum(nullDisp, 4)}
-                          </span>
+                          {isUnsupportedVV ? (
+                            <span className="text-[var(--ink-muted)]">-</span>
+                          ) : (
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-md font-medium ${
+                                nullRaw >= 0.05
+                                  ? "bg-red-500/12 text-red-700 dark:text-red-400"
+                                  : nullRaw >= 0.01
+                                    ? "bg-amber-500/12 text-amber-700 dark:text-amber-400"
+                                    : "verified-soft"
+                              }`}
+                            >
+                              {formatNum(nullDisp, 4)}
+                            </span>
+                          )}
                         </td>
 
                         <td className="py-3.5 px-2.5 text-right font-mono-num text-xs text-[var(--ink-muted)] hidden xl:table-cell">
@@ -799,12 +892,25 @@ export function LeaderboardPage({
                         </td>
 
                         <td className="py-3.5 pl-2 pr-4 text-right hidden sm:table-cell">
-                          <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-verified)]">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>
-                              {row.coverage_count}/{row.coverage_expected}
-                            </span>
-                          </div>
+                          {suiteTab === "vector-vector" ? (
+                            row.vector_vector_supported ? (
+                              <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-verified)]">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>
+                                  {row.vector_vector_count}/{data.meta.vector_coverage_expected}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-[var(--ink-muted)]">N/A</span>
+                            )
+                          ) : (
+                            <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-verified)]">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>
+                                {row.coverage_count}/{row.coverage_expected}
+                              </span>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
