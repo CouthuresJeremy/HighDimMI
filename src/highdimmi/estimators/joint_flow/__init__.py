@@ -31,13 +31,15 @@ def joint_flow_mi(x, y, *, draws=1024, seed=0):
     indices = _select_nonlinear(zx, zy)
     features = _expanded_block(zx, indices)
     mean_fit = Ridge(alpha=0.08 * len(zx), solver="cholesky").fit(features, zy)
-    mean = mean_fit.predict(features)
+    mean = np.reshape(mean_fit.predict(features), (-1, zy.shape[1]))
     residual = zy - mean
     scale_train = _scale_features(zx, mean, indices)
     scale_fit = Ridge(alpha=0.6 * len(zx), solver="cholesky").fit(
         scale_train, np.log(residual**2 + 0.02)
     )
-    log_variance = np.clip(scale_fit.predict(scale_train), -6, 4)
+    log_variance = np.clip(
+        np.reshape(scale_fit.predict(scale_train), (-1, zy.shape[1])), -6, 4
+    )
     calibration = np.sqrt(
         np.maximum(np.mean(residual**2 * np.exp(-log_variance), axis=0), 1e-6)
     )
@@ -45,11 +47,18 @@ def joint_flow_mi(x, y, *, draws=1024, seed=0):
     rng = np.random.default_rng(seed)
     covariance = _covariance(zx, 0.001)
     latent_x = rng.standard_normal((2 * draws, zx.shape[1])) @ cholesky(covariance)
-    locations = mean_fit.predict(_expanded_block(latent_x, indices))
+    locations = np.reshape(
+        mean_fit.predict(_expanded_block(latent_x, indices)), (-1, zy.shape[1])
+    )
     scales = calibration * np.exp(
         0.5
         * np.clip(
-            scale_fit.predict(_scale_features(latent_x, locations, indices)), -6, 4
+            np.reshape(
+                scale_fit.predict(_scale_features(latent_x, locations, indices)),
+                (-1, zy.shape[1]),
+            ),
+            -6,
+            4,
         )
     )
     location, reference_location = np.split(locations, 2)
