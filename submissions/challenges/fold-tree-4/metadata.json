@@ -1,0 +1,12 @@
+{
+  "id": "fold-tree-4",
+  "name": "Folded Composition Tree",
+  "author": "Jeremy Couthures",
+  "family": "Multi-Index",
+  "summary": "Y depends on a two-level tree of non-monotone functions.",
+  "challenge": "Compositional and non-monotone at both levels. The best single linear projection reaches about 25% of the true MI (numerical search).",
+  "truth_method": "Closed-form Gaussian channel MI",
+  "true_mi_nats": 0.5108256237659908,
+  "status": "pending",
+  "verified_by": null
+}

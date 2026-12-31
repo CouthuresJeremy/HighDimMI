@@ -1,0 +1,12 @@
+{
+  "id": "gated-4",
+  "name": "Gated Feature Selection",
+  "author": "Jeremy Couthures",
+  "family": "Multi-Index",
+  "summary": "Two hidden features choose which of four others drives Y.",
+  "challenge": "Requires learning an interaction between gates and signals. The best single linear projection reaches about 17% of the true MI (numerical search).",
+  "truth_method": "Closed-form Gaussian channel MI",
+  "true_mi_nats": 0.5108256237659908,
+  "status": "pending",
+  "verified_by": null
+}

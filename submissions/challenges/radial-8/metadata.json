@@ -1,0 +1,12 @@
+{
+  "id": "radial-8",
+  "name": "Hidden Radius",
+  "author": "Jeremy Couthures",
+  "family": "Multi-Index",
+  "summary": "Y depends on the distance from the origin in a hidden 8-D subspace.",
+  "challenge": "Stress test. Every direction in the subspace is equivalent and one direction reaches about 8% of the true MI. A structure-aware spectral solver recovered 95% at d_x = 32 but only 11% at d_x = 1,024 with N = 20,000.",
+  "truth_method": "Closed-form Gaussian channel MI after a probability integral transform",
+  "true_mi_nats": 0.5108256237659908,
+  "status": "pending",
+  "verified_by": null
+}
