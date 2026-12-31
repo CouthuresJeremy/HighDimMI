@@ -151,6 +151,16 @@ def verify_challenge(sub_dir: Path) -> None:
     if not (np.array_equal(x1, x2) and np.array_equal(y1, y2) and mi1 == mi2):
         raise ValueError("Generator is not deterministic for a fixed seed")
 
+    # The website displays this optional value, so it must match the generator.
+    stated = meta.get("true_mi_nats")
+    if stated is not None:
+        full_width = float(mod.generate(n_samples=16, d_x=1024, d_y=1, seed=41)[2])
+        if not math.isclose(float(stated), full_width, rel_tol=1e-9, abs_tol=1e-12):
+            raise ValueError(
+                f"metadata.json true_mi_nats {stated} differs from the generator's "
+                f"{full_width} at d_x = 1024"
+            )
+
     print(
         f"[PASS] Challenge '{meta['id']}' ({meta['name']}) passed determinism & shape checks "
         f"(true MI = {float(mi1):.6f} nats)."

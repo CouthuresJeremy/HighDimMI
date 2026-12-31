@@ -1,0 +1,12 @@
+{
+  "id": "parity-3",
+  "name": "Three-Feature Parity",
+  "author": "Jeremy Couthures",
+  "family": "Multi-Index",
+  "summary": "Y depends on the sign of a product of three hidden features.",
+  "challenge": "Any one or two active features carry zero MI, so marginal and pairwise screening have no signal. The best single linear projection reaches about 10% of the true MI (numerical search).",
+  "truth_method": "Closed-form binary symmetric channel MI",
+  "true_mi_nats": 0.4946319372140727,
+  "status": "pending",
+  "verified_by": null
+}

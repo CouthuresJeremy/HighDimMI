@@ -46,7 +46,7 @@ Inspect `site/src/generated/benchmark-data.json` or `benchmarks/fitted-models.md
 ## 4. Submitting a New Benchmark Challenge
 
 1. Copy `submissions/templates/challenge_template` to `submissions/challenges/<your_slug>`.
-2. Implement deterministic `generate(n_samples, d_x, d_y, seed) -> (x, y, true_mi_nats)` in `generator.py`.
+2. Implement deterministic `generate(n_samples, d_x, d_y, seed) -> (x, y, true_mi_nats)` in `generator.py`. Optionally set `true_mi_nats` in `metadata.json` to its value at `d_x = 1024`. The website displays it, and the verifier checks that both agree.
 3. Write the exact analytical or high-precision quadrature proof in `truth_derivation.md`.
 4. Verify with:
    ```bash

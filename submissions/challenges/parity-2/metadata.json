@@ -1,0 +1,12 @@
+{
+  "id": "parity-2",
+  "name": "Two-Feature Parity",
+  "author": "Jeremy Couthures",
+  "family": "Multi-Index",
+  "summary": "Y depends on the sign of a product of two hidden features.",
+  "challenge": "Each active feature alone carries zero MI. The best single linear projection reaches about 30% of the true MI (numerical search).",
+  "truth_method": "Closed-form binary symmetric channel MI",
+  "true_mi_nats": 0.4946319372140727,
+  "status": "pending",
+  "verified_by": null
+}

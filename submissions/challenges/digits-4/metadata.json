@@ -1,0 +1,12 @@
+{
+  "id": "digits-4",
+  "name": "Four Hidden Digits",
+  "author": "Jeremy Couthures",
+  "family": "Multi-Index",
+  "summary": "Four hidden dense directions each control one binary digit of Y.",
+  "challenge": "The information is spread over four orthogonal directions that are dense in all predictors. The best single linear projection reaches about 25% of the true MI (numerical search).",
+  "truth_method": "Closed-form sum of four independent binary symmetric channels",
+  "true_mi_nats": 1.0817523710158177,
+  "status": "pending",
+  "verified_by": null
+}
