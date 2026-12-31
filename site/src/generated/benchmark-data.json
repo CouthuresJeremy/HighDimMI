@@ -11569,6 +11569,7 @@
   },
   "challenges": [
     {
+      "folder": "digits-4",
       "id": "digits-4",
       "name": "Four Hidden Digits",
       "author": "Jeremy Couthures",
@@ -11579,6 +11580,7 @@
       "status": "pending"
     },
     {
+      "folder": "fold-tree-4",
       "id": "fold-tree-4",
       "name": "Folded Composition Tree",
       "author": "Jeremy Couthures",
@@ -11589,6 +11591,7 @@
       "status": "pending"
     },
     {
+      "folder": "gated-4",
       "id": "gated-4",
       "name": "Gated Feature Selection",
       "author": "Jeremy Couthures",
@@ -11599,6 +11602,7 @@
       "status": "pending"
     },
     {
+      "folder": "parity-2",
       "id": "parity-2",
       "name": "Two-Feature Parity",
       "author": "Jeremy Couthures",
@@ -11609,6 +11613,7 @@
       "status": "pending"
     },
     {
+      "folder": "parity-3",
       "id": "parity-3",
       "name": "Three-Feature Parity",
       "author": "Jeremy Couthures",
@@ -11619,6 +11624,7 @@
       "status": "pending"
     },
     {
+      "folder": "radial-8",
       "id": "radial-8",
       "name": "Hidden Radius",
       "author": "Jeremy Couthures",

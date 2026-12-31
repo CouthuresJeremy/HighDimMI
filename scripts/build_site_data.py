@@ -164,7 +164,8 @@ def read_challenges(root: Path) -> list[dict[str, Any]]:
     for path in sorted(root.glob("*/metadata.json")):
         meta = json.loads(path.read_text(encoding="utf-8"))
         if meta["status"] != "rejected":
-            challenges.append({field: meta.get(field) for field in fields})
+            entry = {field: meta.get(field) for field in fields}
+            challenges.append({"folder": path.parent.name, **entry})
     return challenges
 
 

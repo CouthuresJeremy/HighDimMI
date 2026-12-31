@@ -322,10 +322,10 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {data.challenges.map((c) => (
-                <div key={c.id} className="p-3.5 rounded-xl subtle-panel space-y-1.5">
+                <div key={c.folder} className="p-3.5 rounded-xl subtle-panel space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <a
-                      href={`https://github.com/CouthuresJeremy/HighDimMI/tree/main/submissions/challenges/${c.id}`}
+                      href={`https://github.com/CouthuresJeremy/HighDimMI/tree/main/submissions/challenges/${c.folder}`}
                       target="_blank"
                       rel="noreferrer"
                       className="font-semibold text-[var(--accent-primary)] hover:underline"

@@ -160,7 +160,7 @@ export function SubmitPage() {
             </li>
             <li>
               <strong>metadata.json:</strong> short description of the challenge and your name or
-              handle.
+              handle. Optionally add <code>true_mi_nats</code> at d_x = 1,024 to show it on the site.
             </li>
           </ul>
           <div className="p-3 rounded-xl subtle-panel font-mono-num text-[11px] text-[var(--ink-secondary)]">

@@ -120,6 +120,7 @@ export interface NoiseChannelMeta {
 }
 
 export interface ChallengeMeta {
+  folder: string;
   id: string;
   name: string;
   author: string;
