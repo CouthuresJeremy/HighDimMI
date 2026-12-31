@@ -119,6 +119,17 @@ export interface NoiseChannelMeta {
   formula_latex: string;
 }
 
+export interface ChallengeMeta {
+  id: string;
+  name: string;
+  author: string;
+  family: string;
+  summary: string;
+  challenge: string;
+  true_mi_nats: number | null;
+  status: string;
+}
+
 export interface HistoricalPoint {
   year: number;
   method: string;
@@ -191,6 +202,7 @@ export interface BenchmarkPayload {
     fitted_model_cases: BenchmarkCaseMeta[];
     noise_channels: NoiseChannelMeta[];
   };
+  challenges: ChallengeMeta[];
   literature: {
     papers: PaperEntry[];
     benchmark_history: BenchmarkHistoryItem[];

@@ -11567,6 +11567,68 @@
       }
     ]
   },
+  "challenges": [
+    {
+      "id": "digits-4",
+      "name": "Four Hidden Digits",
+      "author": "Jeremy Couthures",
+      "family": "Multi-Index",
+      "summary": "Four hidden dense directions each control one binary digit of Y.",
+      "challenge": "The information is spread over four orthogonal directions that are dense in all predictors. The best single linear projection reaches about 25% of the true MI (numerical search).",
+      "true_mi_nats": 1.0817523710158177,
+      "status": "pending"
+    },
+    {
+      "id": "fold-tree-4",
+      "name": "Folded Composition Tree",
+      "author": "Jeremy Couthures",
+      "family": "Multi-Index",
+      "summary": "Y depends on a two-level tree of non-monotone functions.",
+      "challenge": "Compositional and non-monotone at both levels. The best single linear projection reaches about 25% of the true MI (numerical search).",
+      "true_mi_nats": 0.5108256237659908,
+      "status": "pending"
+    },
+    {
+      "id": "gated-4",
+      "name": "Gated Feature Selection",
+      "author": "Jeremy Couthures",
+      "family": "Multi-Index",
+      "summary": "Two hidden features choose which of four others drives Y.",
+      "challenge": "Requires learning an interaction between gates and signals. The best single linear projection reaches about 17% of the true MI (numerical search).",
+      "true_mi_nats": 0.5108256237659908,
+      "status": "pending"
+    },
+    {
+      "id": "parity-2",
+      "name": "Two-Feature Parity",
+      "author": "Jeremy Couthures",
+      "family": "Multi-Index",
+      "summary": "Y depends on the sign of a product of two hidden features.",
+      "challenge": "Each active feature alone carries zero MI. The best single linear projection reaches about 30% of the true MI (numerical search).",
+      "true_mi_nats": 0.4946319372140727,
+      "status": "pending"
+    },
+    {
+      "id": "parity-3",
+      "name": "Three-Feature Parity",
+      "author": "Jeremy Couthures",
+      "family": "Multi-Index",
+      "summary": "Y depends on the sign of a product of three hidden features.",
+      "challenge": "Any one or two active features carry zero MI, so marginal and pairwise screening have no signal. The best single linear projection reaches about 10% of the true MI (numerical search).",
+      "true_mi_nats": 0.4946319372140727,
+      "status": "pending"
+    },
+    {
+      "id": "radial-8",
+      "name": "Hidden Radius",
+      "author": "Jeremy Couthures",
+      "family": "Multi-Index",
+      "summary": "Y depends on the distance from the origin in a hidden 8-D subspace.",
+      "challenge": "Stress test. Every direction in the subspace is equivalent and one direction reaches about 8% of the true MI. A structure-aware spectral solver recovered 95% at d_x = 32 but only 11% at d_x = 1,024 with N = 20,000.",
+      "true_mi_nats": 0.5108256237659908,
+      "status": "pending"
+    }
+  ],
   "literature": {
     "papers": [
       {

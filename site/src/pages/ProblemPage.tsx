@@ -310,6 +310,46 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
           </div>
         </div>
 
+        {/* Community challenges: displayed only, never ranked */}
+        {data.challenges.length > 0 && (
+          <div className="surface-card rounded-2xl p-5 space-y-3">
+            <h3 className="text-sm font-semibold">
+              Proposed Challenges (Unranked, {data.challenges.length})
+            </h3>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              New cases with exact MI, submitted for review. They do not count toward any
+              leaderboard score. Each one links to its generator and derivation.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {data.challenges.map((c) => (
+                <div key={c.id} className="p-3.5 rounded-xl subtle-panel space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <a
+                      href={`https://github.com/CouthuresJeremy/HighDimMI/tree/main/submissions/challenges/${c.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-[var(--accent-primary)] hover:underline"
+                    >
+                      {c.name}
+                    </a>
+                    {c.true_mi_nats !== null && (
+                      <span className="font-mono-num font-semibold whitespace-nowrap">
+                        {formatNum(convertMiValue(c.true_mi_nats, unit), 4)} {uLabel}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    {c.summary} {c.challenge}
+                  </p>
+                  <div className="text-[11px] text-[var(--ink-muted)] font-mono-num">
+                    {c.family} · {c.status === "pending" ? "pending review" : c.status}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* SHA-256 Dataset Manifest Preview */}
         <div className="surface-card rounded-2xl p-5 space-y-3">
           <h3 className="text-sm font-semibold">

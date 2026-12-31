@@ -21,6 +21,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 BENCHMARKS_DIR = ROOT / "benchmarks"
 DATA_DIR = ROOT / "data"
+CHALLENGES_DIR = ROOT / "submissions" / "challenges"
 SITE_OUT = ROOT / "site" / "src" / "generated" / "benchmark-data.json"
 PUBLIC_DATA_DIR = ROOT / "site" / "public" / "data"
 
@@ -154,6 +155,17 @@ def read_manifest_summary(path: Path) -> dict[str, Any]:
         "by_suite": dict(by_suite),
         "models_rep0_hashes": sample_hashes,
     }
+
+
+def read_challenges(root: Path) -> list[dict[str, Any]]:
+    """Collect community challenges for display. They never affect the ranking."""
+    fields = ("id", "name", "author", "family", "summary", "challenge", "true_mi_nats", "status")
+    challenges = []
+    for path in sorted(root.glob("*/metadata.json")):
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        if meta["status"] != "rejected":
+            challenges.append({field: meta.get(field) for field in fields})
+    return challenges
 
 
 def build_payload() -> dict[str, Any]:
@@ -446,6 +458,7 @@ def build_payload() -> dict[str, Any]:
         "additive_curves": {ch: dict(v) for ch, v in additive_curves.items()},
         "fixed_curves": {ch: dict(v) for ch, v in fixed_curves.items()},
         "benchmarks": benchmarks_catalog,
+        "challenges": read_challenges(CHALLENGES_DIR),
         "literature": literature,
     }
 
