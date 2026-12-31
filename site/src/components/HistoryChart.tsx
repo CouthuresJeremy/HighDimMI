@@ -464,87 +464,86 @@ export function HistoryChart({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <h3 className="font-editorial text-xl font-semibold">
-            Progress Across the Ages (1948 to 2026)
-          </h3>
-          <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-            {HISTORY_SUITE_HINTS[metric]}
-          </p>
-        </div>
+      {/* Row 1: Static title + Zoom controls (never shifts on tab click) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-editorial text-xl font-semibold">
+          Progress Across the Ages (1948 to 2026)
+        </h3>
 
-        <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg subtle-panel text-xs max-w-full">
-            {(
-              [
-                { id: "overall", label: "Overall" },
-                { id: "models", label: "Models" },
-                { id: "multi-index", label: "Multi-Idx" },
-                { id: "additive", label: "Additive" },
-                { id: "fixed", label: "Fixed Width" },
-                { id: "vector-vector", label: "Vec-Vec" },
-              ] as Array<{ id: HistoryMetric; label: string }>
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  setMetric(m.id);
-                  setZoomBounds(null);
-                }}
-                className={`px-2.5 py-1 rounded-md font-medium whitespace-nowrap cursor-pointer ${
-                  metric === m.id
-                    ? "surface-card text-[var(--ink-primary)] shadow-xs"
-                    : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Zoom controls */}
-          <div className="flex items-center gap-1 p-1 rounded-lg subtle-panel text-xs">
+        <div className="flex items-center gap-1 p-1 rounded-lg subtle-panel text-xs shrink-0">
+          <button
+            type="button"
+            onClick={zoomModernFrontier}
+            className="px-2 py-1 rounded-md font-medium text-[var(--accent-primary)] hover:bg-[var(--bg-surface)] whitespace-nowrap cursor-pointer"
+            title="Zoom into 2017 to 2026 frontier"
+          >
+            Zoom 2017+
+          </button>
+          <button
+            type="button"
+            onClick={() => zoomByFactor(0.65)}
+            aria-label="Zoom in"
+            className="p-1 rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => zoomByFactor(1.45)}
+            aria-label="Zoom out"
+            disabled={!isZoomed}
+            className="p-1 rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] disabled:opacity-35 cursor-pointer"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          {isZoomed && (
             <button
               type="button"
-              onClick={zoomModernFrontier}
-              className="px-2 py-1 rounded-md font-medium text-[var(--accent-primary)] hover:bg-[var(--bg-surface)] whitespace-nowrap cursor-pointer"
-              title="Zoom into 2017 to 2026 frontier"
+              onClick={() => setZoomBounds(null)}
+              aria-label="Reset zoom"
+              className="px-1.5 py-1 rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] inline-flex items-center gap-1 cursor-pointer"
             >
-              Zoom 2017+
+              <RotateCcw className="w-3 h-3" />
+              Reset
             </button>
-            <button
-              type="button"
-              onClick={() => zoomByFactor(0.65)}
-              aria-label="Zoom in"
-              className="p-1 rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => zoomByFactor(1.45)}
-              aria-label="Zoom out"
-              disabled={!isZoomed}
-              className="p-1 rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] disabled:opacity-35 cursor-pointer"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            {isZoomed && (
-              <button
-                type="button"
-                onClick={() => setZoomBounds(null)}
-                aria-label="Reset zoom"
-                className="px-1.5 py-1 rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)] inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
+
+      {/* Row 2: Full-width suite tabs (single clean row on desktop, zero shift on click) */}
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg subtle-panel text-xs w-fit max-w-full">
+        {(
+          [
+            { id: "overall", label: "Overall" },
+            { id: "models", label: "Models" },
+            { id: "multi-index", label: "Multi-Idx" },
+            { id: "additive", label: "Additive" },
+            { id: "fixed", label: "Fixed Width" },
+            { id: "vector-vector", label: "Vec-Vec" },
+          ] as Array<{ id: HistoryMetric; label: string }>
+        ).map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => {
+              setMetric(m.id);
+              setZoomBounds(null);
+            }}
+            className={`px-2.5 py-1 rounded-md font-medium whitespace-nowrap cursor-pointer ${
+              metric === m.id
+                ? "surface-card text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Row 3: Stable-height suite explanation below tabs so clicks never jump the page */}
+      <p className="text-xs text-[var(--ink-secondary)] min-h-[34px] leading-relaxed">
+        {HISTORY_SUITE_HINTS[metric]}
+      </p>
 
       {/* Fixed-height hover readout */}
       <div className="px-3.5 rounded-lg subtle-panel text-xs h-[42px] overflow-hidden flex items-center justify-between gap-3">
