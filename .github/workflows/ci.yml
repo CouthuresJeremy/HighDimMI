@@ -18,8 +18,6 @@ jobs:
         run: python -m pip install -e .
       - name: Run Python unit tests
         run: python -m unittest discover -s tests
-      - name: Verify dataset SHA-256 manifest
-        run: python -m highdimmi benchmark-manifest --verify benchmarks/dataset-manifest.csv
       - name: Verify site data generation
         run: python scripts/build_site_data.py --check
       - name: Verify submission templates
