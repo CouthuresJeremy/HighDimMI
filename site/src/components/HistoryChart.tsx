@@ -107,8 +107,11 @@ export function HistoryChart({
     }
 
     const allDisp = withRec.map((x) => convertErrorScale(x.val, unit));
-    const minV = Math.max(0, Math.min(...allDisp) - 0.035);
-    const maxV = Math.max(...allDisp) + 0.045;
+    const rawMin = Math.min(...allDisp);
+    const rawMax = Math.max(...allDisp);
+    const span = Math.max(0.08, rawMax - rawMin);
+    const minV = Math.max(0, rawMin - span * 0.15);
+    const maxV = rawMax + span * 0.12;
 
     return {
       years: uniqYears,
@@ -284,6 +287,178 @@ export function HistoryChart({
     }
     return map;
   }, [enriched, activeBounds, unit]);
+
+  // Collision-free label layout: avoids plot edges, dots, the green frontier line, and other labels
+  const placedLabels = useMemo(() => {
+    const labelH = 15;
+    const minX = padL + 6;
+    const maxX = width - padR - 6;
+    const minY = padT + 4;
+    const maxY = padT + plotH - 6;
+
+    // Collect all visible data dots for overlap checks
+    const allDots = enriched.map((item) => ({
+      method: item.pt.method,
+      x: xToPx(item.xIdx) + (dotOffsets[item.pt.method] ?? 0),
+      y: yToPx(convertErrorScale(item.val, unit)),
+    }));
+
+    // Collect all green step-line segments (horizontal + vertical)
+    const segments: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+    for (let i = 1; i < frontierSteps.length; i++) {
+      const prev = frontierSteps[i - 1];
+      const curr = frontierSteps[i];
+      const x1 = xToPx(prev.xIdx);
+      const y1 = yToPx(convertErrorScale(prev.bestVal, unit));
+      const x2 = xToPx(curr.xIdx);
+      const y2 = yToPx(convertErrorScale(curr.bestVal, unit));
+      segments.push({ x1, y1, x2, y2: y1 });
+      if (Math.abs(y2 - y1) > 0.5) {
+        segments.push({ x1: x2, y1, x2, y2 });
+      }
+    }
+
+    type Box = { x0: number; y0: number; x1: number; y1: number };
+    const boxesOverlap = (a: Box, b: Box, pad = 2) =>
+      !(
+        a.x1 + pad < b.x0 ||
+        a.x0 - pad > b.x1 ||
+        a.y1 + pad < b.y0 ||
+        a.y0 - pad > b.y1
+      );
+
+    const segHitsBox = (s: { x1: number; y1: number; x2: number; y2: number }, b: Box) => {
+      const sx0 = Math.min(s.x1, s.x2);
+      const sx1 = Math.max(s.x1, s.x2);
+      const sy0 = Math.min(s.y1, s.y2);
+      const sy1 = Math.max(s.y1, s.y2);
+      // Axis-aligned segment intersection with expanded box
+      return !(sx1 < b.x0 - 2 || sx0 > b.x1 + 2 || sy1 < b.y0 - 2 || sy0 > b.y1 + 2);
+    };
+
+    const targets = enriched
+      .filter((item) => item.isRec || isZoomed)
+      .filter((item) => {
+        const px = xToPx(item.xIdx) + (dotOffsets[item.pt.method] ?? 0);
+        const py = yToPx(convertErrorScale(item.val, unit));
+        return px >= padL - 2 && px <= width - padR + 2 && py >= padT - 2 && py <= padT + plotH + 2;
+      })
+      .sort((a, b) => Number(b.isRec) - Number(a.isRec) || a.xIdx - b.xIdx);
+
+    const placed: Box[] = [];
+    const results: Record<
+      string,
+      {
+        text: string;
+        x: number;
+        y: number;
+        anchor: "start" | "middle" | "end";
+        dotX: number;
+        dotY: number;
+        showLeader: boolean;
+        leaderX: number;
+        leaderY: number;
+      }
+    > = {};
+
+    for (const item of targets) {
+      const dotX = xToPx(item.xIdx) + (dotOffsets[item.pt.method] ?? 0);
+      const dotY = yToPx(convertErrorScale(item.val, unit));
+      const text = `${item.pt.name} (${formatNum(convertErrorScale(item.val, unit), 3)})`;
+      const w = text.length * 5.8 + 10;
+
+      const candidates: Array<{
+        x: number;
+        y: number;
+        anchor: "start" | "middle" | "end";
+        pref: number;
+      }> = [
+        { x: dotX + 10, y: dotY - 11, anchor: "start", pref: 0 },
+        { x: dotX, y: dotY - 13, anchor: "middle", pref: 1 },
+        { x: dotX - 10, y: dotY - 11, anchor: "end", pref: 2 },
+        { x: dotX + 10, y: dotY + 19, anchor: "start", pref: 3 },
+        { x: dotX, y: dotY + 20, anchor: "middle", pref: 4 },
+        { x: dotX - 10, y: dotY + 19, anchor: "end", pref: 5 },
+        { x: dotX + 10, y: dotY - 26, anchor: "start", pref: 14 },
+        { x: dotX, y: dotY - 28, anchor: "middle", pref: 15 },
+        { x: dotX - 10, y: dotY - 26, anchor: "end", pref: 16 },
+        { x: dotX + 10, y: dotY + 33, anchor: "start", pref: 18 },
+        { x: dotX, y: dotY + 34, anchor: "middle", pref: 19 },
+        { x: dotX - 10, y: dotY + 33, anchor: "end", pref: 20 },
+        { x: dotX, y: dotY - 42, anchor: "middle", pref: 30 },
+        { x: dotX + 10, y: dotY - 42, anchor: "start", pref: 31 },
+        { x: dotX - 10, y: dotY - 42, anchor: "end", pref: 32 },
+      ];
+
+      let bestCand = candidates[0];
+      let bestBox: Box = { x0: dotX, y0: dotY - 20, x1: dotX + w, y1: dotY - 5 };
+      let bestScore = Number.POSITIVE_INFINITY;
+
+      for (const c of candidates) {
+        let tx = c.x;
+        let x0 = c.anchor === "start" ? tx : c.anchor === "end" ? tx - w : tx - w / 2;
+        let x1 = x0 + w;
+
+        // Soft-clamp horizontally inside plot bounds so edge labels stay fully readable
+        if (x0 < minX) {
+          const shift = minX - x0;
+          x0 += shift;
+          x1 += shift;
+          tx += shift;
+        } else if (x1 > maxX) {
+          const shift = x1 - maxX;
+          x0 -= shift;
+          x1 -= shift;
+          tx -= shift;
+        }
+
+        const y0 = c.y - 11;
+        const y1 = y0 + labelH;
+        const box: Box = { x0, y0, x1, y1 };
+
+        let score = c.pref;
+        if (y0 < minY) score += 10000 + (minY - y0) * 50;
+        if (y1 > maxY) score += 10000 + (y1 - maxY) * 50;
+        if (x0 < minX - 1 || x1 > maxX + 1) score += 8000;
+
+        for (const pBox of placed) {
+          if (boxesOverlap(box, pBox, 3)) score += 600;
+        }
+        for (const d of allDots) {
+          if (d.x >= x0 - 7 && d.x <= x1 + 7 && d.y >= y0 - 7 && d.y <= y1 + 7) {
+            score += 350;
+          }
+        }
+        for (const seg of segments) {
+          if (segHitsBox(seg, box)) score += 260;
+        }
+
+        if (score < bestScore) {
+          bestScore = score;
+          bestCand = { ...c, x: tx };
+          bestBox = box;
+        }
+      }
+
+      placed.push(bestBox);
+      const centerX = (bestBox.x0 + bestBox.x1) / 2;
+      const nearY = dotY < bestBox.y0 ? bestBox.y0 : bestBox.y1;
+      const dist = Math.hypot(centerX - dotX, (bestBox.y0 + bestBox.y1) / 2 - dotY);
+      results[item.pt.method] = {
+        text,
+        x: bestCand.x,
+        y: bestCand.y,
+        anchor: bestCand.anchor,
+        dotX,
+        dotY,
+        showLeader: dist > 26 && Math.abs((bestBox.y0 + bestBox.y1) / 2 - dotY) > 18,
+        leaderX: Math.max(bestBox.x0 + 6, Math.min(bestBox.x1 - 6, dotX)),
+        leaderY: nearY,
+      };
+    }
+
+    return results;
+  }, [enriched, frontierSteps, dotOffsets, activeBounds, unit, isZoomed]);
 
   const clipId = compact ? "history-clip-compact" : "history-clip-full";
 
@@ -507,10 +682,6 @@ export function HistoryChart({
                 : isLit
                   ? "var(--ink-muted)"
                   : "var(--accent-primary)";
-              const labelAnchor =
-                x > width - padR - 130 ? "end" : x < padL + 110 ? "start" : "middle";
-              const labelDx = labelAnchor === "end" ? -10 : labelAnchor === "start" ? 10 : 0;
-              const labelDy = isRec ? 18 : -9;
 
               return (
                 <g
@@ -532,24 +703,44 @@ export function HistoryChart({
                     stroke="var(--bg-surface)"
                     strokeWidth="1.6"
                   />
-                  {(isRec || isZoomed) && (
-                    <text
-                      x={x + labelDx}
-                      y={y + labelDy}
-                      textAnchor={labelAnchor}
-                      fill="var(--ink-primary)"
-                      fontSize="10.5"
-                      fontWeight={isRec ? "600" : "500"}
-                      style={{
-                        paintOrder: "stroke",
-                        stroke: "var(--bg-surface)",
-                        strokeWidth: 4,
-                        strokeLinejoin: "round",
-                      }}
-                    >
-                      {pt.name} ({formatNum(convertErrorScale(val, unit), 3)})
-                    </text>
+                </g>
+              );
+            })}
+
+            {/* Collision-free labels rendered on top of lines and dots */}
+            {enriched.map(({ pt, isRec }) => {
+              const lbl = placedLabels[pt.method];
+              if (!lbl) return null;
+              return (
+                <g key={`lbl-${pt.method}`} className="pointer-events-none">
+                  {lbl.showLeader && (
+                    <line
+                      x1={lbl.dotX}
+                      y1={lbl.dotY}
+                      x2={lbl.leaderX}
+                      y2={lbl.leaderY}
+                      stroke="var(--ink-muted)"
+                      strokeWidth="1"
+                      strokeDasharray="2 2"
+                      strokeOpacity="0.65"
+                    />
                   )}
+                  <text
+                    x={lbl.x}
+                    y={lbl.y}
+                    textAnchor={lbl.anchor}
+                    fill="var(--ink-primary)"
+                    fontSize="10.5"
+                    fontWeight={isRec ? "600" : "500"}
+                    style={{
+                      paintOrder: "stroke",
+                      stroke: "var(--bg-surface)",
+                      strokeWidth: 4,
+                      strokeLinejoin: "round",
+                    }}
+                  >
+                    {lbl.text}
+                  </text>
                 </g>
               );
             })}
