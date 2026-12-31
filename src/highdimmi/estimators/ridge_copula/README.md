@@ -1,0 +1,7 @@
+# Ridge Gaussian copula for a scalar outcome
+
+The estimator fits a Gaussian conditional model for one continuous ordered outcome given a wide feature block. For a joint Gaussian copula, the population MI is $-\log(1-R^2)/2$, where $R^2$ is the squared multiple correlation in the normal-score space. The calculation does not require estimating or factoring a joint covariance for the full input and outcome. [Gaussian copula MI](https://pmc.ncbi.nlm.nih.gov/articles/PMC5324576/)
+
+For each fold, the training rows define the empirical CDFs of the columns. Their rank probabilities become normal scores. Ridge regression with penalty $0.1n_{\mathrm{train}}$ fits the conditional mean, and the mean squared training residual supplies the conditional variance. On held-out rows the estimator scores $\log q(z_y\mid z_x)-\log\phi(z_y)$ and averages across folds. Here $\phi$ is the standard normal density obtained from the ideal marginal rank transform. Negative scores are retained for assessing null bias. A positive estimate depends on a conditional fit that generalizes across folds. [Difference-of-entropies estimation](https://proceedings.mlr.press/v108/mcallester20a.html)
+
+The model uses a linear conditional mean and a constant conditional variance. Dependence carried entirely by nonlinear mean changes or changing variance can be missed. Use `ridge_copula_mi(x, y, seed=0, folds=3)` or `estimate --method ridge-copula`. Either argument can supply the scalar block.

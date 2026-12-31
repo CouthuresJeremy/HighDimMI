@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-canvas: #fafaf8;
+    --bg-surface: #ffffff;
+    --bg-subtle: #f3f2ed;
+    --border-hairline: #e4e2da;
+    --ink-primary: #15171c;
+    --ink-secondary: #4e5461;
+    --ink-muted: #767d8b;
+    --accent-primary: #2546d0;
+    --accent-verified: #0f7a53;
+  }
+
+  .dark {
+    --bg-canvas: #0d1016;
+    --bg-surface: #141923;
+    --bg-subtle: #1c2331;
+    --border-hairline: #273043;
+    --ink-primary: #f1f3f7;
+    --ink-secondary: #b4bccb;
+    --ink-muted: #828c9f;
+    --accent-primary: #6c8cff;
+    --accent-verified: #34d399;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  .font-editorial {
+    font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  }
+
+  code,
+  pre,
+  .font-mono-num {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+.subtle-panel {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.accent-soft {
+  background-color: color-mix(in srgb, var(--accent-primary) 11%, transparent);
+  color: var(--accent-primary);
+}
+
+.accent-callout {
+  background-color: color-mix(in srgb, var(--accent-primary) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 24%, transparent);
+}
+
+.verified-soft {
+  background-color: color-mix(in srgb, var(--accent-verified) 12%, transparent);
+  color: var(--accent-verified);
+}
+
+.katex {
+  font-size: 1.02em;
+}
+
+.katex-display {
+  margin: 0.75rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.25rem;
+}

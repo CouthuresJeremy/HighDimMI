@@ -1,0 +1,5 @@
+# Joint triangular flow
+
+`joint_flow_mi(x, y, draws=1024, seed=0)` starts with separate invertible block transforms. In transformed space it fits a Gaussian for the first block and a conditional affine coupling for the second. Ridge regression estimates the conditional location using the predictor block and selected squared features. A second fit models the log conditional variance. Positive fitted scales give an invertible coupling for every first-block value. The resulting conditional Gaussian has diagonal covariance for a multivariate second block.
+
+The fitted flow samples paired observations to evaluate the expected log conditional density. A separate set of first-block draws integrates the second-block marginal as a mixture of conditional densities. Subtraction gives a numerical MI approximation. This finite-reference integration can struggle when the second block has many dimensions or sharply concentrated conditional densities. The model fixes its direction as supplied by the caller. Use `--method joint-flow` on the CLI.

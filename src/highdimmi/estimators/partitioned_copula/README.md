@@ -1,0 +1,5 @@
+# Adaptive partitioned Gaussian copula
+
+`partitioned_copula_mi(x, y, regions=6, seed=0)` learns two disjoint interval partitions as described in the [product partition estimator](../product_partition/README.md). It transforms each projection to normal scores pooled within its own region, shared across every region of the opposite block. For each occupied pair with at least 12 observations it fits a regularized scalar cross-correlation. The cross-block Gaussian dependence is rank one in these latent coordinates, with other coordinates carrying no direct cross-block dependence in the model.
+
+The exact fitted-model MI is the label MI plus the weighted sum of local Gaussian MI. `partition_model_mi(weights, cross)` also supports full multi-dimensional cross-covariance matrices for evaluating a supplied model. The sample estimate averages two fits with exchanged discovery and estimation halves. Bias and finite-sample performance depend on projection selection, region size, and local model fit. Use `--method partitioned-copula` on the CLI.

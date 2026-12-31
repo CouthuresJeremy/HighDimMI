@@ -1,0 +1,865 @@
+import { useMemo, useState } from "react";
+import { GitCompare, Grid3X3, LineChart } from "lucide-react";
+import type { BenchmarkPayload, LeaderboardEntry, UnitMode } from "../types";
+import {
+  METHOD_PALETTE,
+  convertErrorScale,
+  convertMiValue,
+  errorUnitLabel,
+  formatNum,
+  formatSigned,
+  unitLabel,
+} from "../utils/metrics";
+import { MethodDrawer } from "../components/MethodDrawer";
+import { MathTex } from "../components/MathTex";
+
+interface ExplorerPageProps {
+  data: BenchmarkPayload;
+  unit: UnitMode;
+  onChangeUnit: (u: UnitMode) => void;
+  dark: boolean;
+}
+
+type ExplorerTab = "heatmap" | "noise" | "compare";
+
+const DEFAULT_NOISE_METHODS = [
+  "partitioned-copula",
+  "spline-flow",
+  "gaussian-flow",
+  "screened",
+  "ksg",
+  "mine",
+];
+
+const SHORT_CASE_LABELS: Record<string, string> = {
+  independent: "Indep.",
+  "dense-gaussian": "Dense Gauss",
+  "sparse-nonlinear": "Sparse NL",
+  "scale-only": "Scale-Only",
+  "separate-shear": "Shear",
+  "student-t-model": "Student-t",
+  "label-mixture": "Label Mix",
+  "local-copulas": "Local Cop.",
+  "rare-labels": "Rare Labels",
+};
+
+function lerp(a: number, b: number, t: number): number {
+  return Math.round(a + (b - a) * t);
+}
+
+function rgbMix(c1: [number, number, number], c2: [number, number, number], t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  return `rgb(${lerp(c1[0], c2[0], clamped)}, ${lerp(c1[1], c2[1], clamped)}, ${lerp(c1[2], c2[2], clamped)})`;
+}
+
+function heatColor(
+  relPct: number | null,
+  biasNats: number,
+  dark: boolean
+): { bg: string; fg: string } {
+  // Perceptually smooth theme-adaptive diverging colormap
+  if (relPct === null) {
+    const mag = Math.abs(biasNats);
+    const t = Math.min(1, mag / 0.12);
+    if (dark) {
+      if (mag < 0.005) return { bg: "rgb(20, 62, 48)", fg: "#d1fae5" };
+      const bg = rgbMix([68, 52, 22], [140, 38, 38], t);
+      return { bg, fg: "#f8fafc" };
+    }
+    if (mag < 0.005) return { bg: "rgb(214, 245, 228)", fg: "#064e3b" };
+    const bg = rgbMix([254, 240, 205], [220, 68, 68], t);
+    return { bg, fg: t > 0.55 ? "#ffffff" : "#451a03" };
+  }
+
+  const clamped = Math.max(-100, Math.min(100, relPct));
+  const absT = Math.abs(clamped) / 100;
+
+  if (dark) {
+    const center: [number, number, number] = [20, 62, 48];
+    if (clamped < 0) {
+      const mid: [number, number, number] = [36, 64, 128];
+      const deep: [number, number, number] = [48, 86, 196];
+      const bg = absT < 0.5 ? rgbMix(center, mid, absT * 2) : rgbMix(mid, deep, (absT - 0.5) * 2);
+      return { bg, fg: "#f1f5f9" };
+    }
+    const mid: [number, number, number] = [132, 46, 52];
+    const deep: [number, number, number] = [185, 42, 42];
+    const bg = absT < 0.5 ? rgbMix(center, mid, absT * 2) : rgbMix(mid, deep, (absT - 0.5) * 2);
+    return { bg, fg: "#f8fafc" };
+  }
+
+  // Light theme: clean soft emerald center -> slate-indigo under / terracotta-coral over
+  const center: [number, number, number] = [216, 245, 230];
+  if (clamped < 0) {
+    const mid: [number, number, number] = [174, 198, 246];
+    const deep: [number, number, number] = [56, 88, 196];
+    const bg = absT < 0.45 ? rgbMix(center, mid, absT / 0.45) : rgbMix(mid, deep, (absT - 0.45) / 0.55);
+    return { bg, fg: absT > 0.62 ? "#ffffff" : "#151d33" };
+  }
+  const mid: [number, number, number] = [250, 198, 190];
+  const deep: [number, number, number] = [204, 52, 52];
+  const bg = absT < 0.45 ? rgbMix(center, mid, absT / 0.45) : rgbMix(mid, deep, (absT - 0.45) / 0.55);
+  return { bg, fg: absT > 0.6 ? "#ffffff" : "#3b1212" };
+}
+
+export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPageProps) {
+  const [tab, setTab] = useState<ExplorerTab>("heatmap");
+  const [noiseSuite, setNoiseSuite] = useState<"additive" | "fixed">("additive");
+  const [channelId, setChannelId] = useState<string>("clayton");
+  const [activeMethods, setActiveMethods] = useState<string[]>(DEFAULT_NOISE_METHODS);
+  const [compareMethods, setCompareMethods] = useState<string[]>([
+    "partitioned-copula",
+    "gaussian-flow",
+    "spline-flow",
+    "ksg",
+  ]);
+  const [hoverCell, setHoverCell] = useState<{ method: string; caseId: string } | null>(null);
+  const [drawerMethod, setDrawerMethod] = useState<LeaderboardEntry | null>(null);
+
+  const papersById = useMemo(
+    () => Object.fromEntries(data.literature.papers.map((p) => [p.id, p])),
+    [data.literature.papers]
+  );
+
+  const uLabel = unitLabel(unit);
+  const eLabel = errorUnitLabel(unit);
+
+  const toggleNoiseMethod = (mId: string) => {
+    setActiveMethods((prev) =>
+      prev.includes(mId)
+        ? prev.length > 1
+          ? prev.filter((x) => x !== mId)
+          : prev
+        : [...prev, mId]
+    );
+  };
+
+  const toggleCompareMethod = (mId: string) => {
+    setCompareMethods((prev) => {
+      if (prev.includes(mId)) {
+        return prev.length > 2 ? prev.filter((x) => x !== mId) : prev;
+      }
+      if (prev.length >= 4) return [...prev.slice(1), mId];
+      return [...prev, mId];
+    });
+  };
+
+  // Noise SVG computation
+  const activeChannel =
+    data.benchmarks.noise_channels.find((c) => c.id === channelId) ??
+    data.benchmarks.noise_channels[1];
+
+  const noiseSeries = useMemo(() => {
+    const source = noiseSuite === "additive" ? data.additive_curves : data.fixed_curves;
+    const chData = source[channelId] ?? {};
+    return activeMethods.map((mId, idx) => ({
+      method: mId,
+      name: data.leaderboard.find((r) => r.method === mId)?.name ?? mId,
+      color: METHOD_PALETTE[idx % METHOD_PALETTE.length],
+      points: chData[mId] ?? [],
+    }));
+  }, [noiseSuite, channelId, activeMethods, data]);
+
+  const xLabels = useMemo(() => {
+    if (noiseSuite === "additive") return ["16", "64", "256", "1,024"];
+    if (channelId === "independent") return ["0 (Null)"];
+    return ["1,024", "512", "256", "64", "16", "1"];
+  }, [noiseSuite, channelId]);
+
+  const yBounds = useMemo(() => {
+    const vals: number[] = [convertMiValue(activeChannel.true_mi_nats, unit)];
+    for (const s of noiseSeries) {
+      for (const pt of s.points) {
+        vals.push(convertMiValue(pt.mean_mi_nats, unit));
+        for (const r of pt.replicates) vals.push(convertMiValue(r, unit));
+      }
+    }
+    const minV = Math.min(0, ...vals);
+    const maxV = Math.max(0.15, ...vals);
+    const pad = (maxV - minV) * 0.14;
+    return { min: minV - pad * 0.4, max: maxV + pad };
+  }, [noiseSeries, activeChannel, unit]);
+
+  const hoveredInfo = hoverCell
+    ? {
+        methodObj: data.leaderboard.find((m) => m.method === hoverCell.method),
+        caseObj: data.benchmarks.fitted_model_cases.find((c) => c.id === hoverCell.caseId),
+        cell: data.fitted_matrix[hoverCell.method]?.[hoverCell.caseId],
+      }
+    : null;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <h1 className="font-editorial text-3xl sm:text-4xl font-medium tracking-tight">
+            Visual Explorer &amp; Diagnostics
+          </h1>
+          <p className="text-sm text-[var(--ink-secondary)] max-w-2xl">
+            Inspect signed bias across all nine structural models, test invariance under increasing
+            nuisance dimensions, or compare estimators side by side.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 p-1 rounded-xl subtle-panel text-xs">
+            {(
+              [
+                { id: "heatmap", label: "Failure Heatmap", icon: Grid3X3 },
+                { id: "noise", label: "Noise Curves", icon: LineChart },
+                { id: "compare", label: "Compare", icon: GitCompare },
+              ] as Array<{ id: ExplorerTab; label: string; icon: typeof Grid3X3 }>
+            ).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                  tab === id
+                    ? "surface-card shadow-xs text-[var(--ink-primary)]"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 p-1 rounded-lg subtle-panel text-xs">
+            {(["nats", "bits", "linfoot"] as UnitMode[]).map((u) => (
+              <button
+                key={u}
+                type="button"
+                onClick={() => onChangeUnit(u)}
+                className={`px-2 py-1 rounded font-medium cursor-pointer ${
+                  unit === u
+                    ? "surface-card text-[var(--accent-primary)]"
+                    : "text-[var(--ink-muted)]"
+                }`}
+              >
+                {u === "linfoot" ? <MathTex latex="\rho_I" /> : <span className="font-mono-num">{u}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* TAB 1: HEATMAP */}
+      {tab === "heatmap" && (
+        <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-editorial text-xl font-semibold">
+                Signed Relative Error Heatmap (16 Methods × 9 Cases)
+              </h2>
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                Positive-MI columns show signed relative bias{" "}
+                <MathTex latex="100 \times (\hat{I} - I) / I" />. The <strong>Independent</strong>{" "}
+                column shows signed null bias in <span className="font-mono-num">{eLabel}</span>.
+                Click any row for full diagnostics.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] font-mono-num shrink-0">
+              <span className="text-[var(--ink-muted)]">-100%</span>
+              <div
+                className="w-36 h-3 rounded-full border border-[var(--border-hairline)]"
+                style={{
+                  background: dark
+                    ? "linear-gradient(90deg, rgb(48,86,196) 0%, rgb(36,64,128) 25%, rgb(20,62,48) 50%, rgb(132,46,52) 75%, rgb(185,42,42) 100%)"
+                    : "linear-gradient(90deg, rgb(56,88,196) 0%, rgb(174,198,246) 28%, rgb(216,245,230) 50%, rgb(250,198,190) 72%, rgb(204,52,52) 100%)",
+                }}
+                title="Smooth diverging color scale: blue = underestimate, green = accurate (0%), coral/red = overestimate"
+              />
+              <span className="text-[var(--ink-muted)]">+100%</span>
+            </div>
+          </div>
+
+          {/* Live Hover Readout Bar (fixed height to prevent layout jump on hover) */}
+          <div className="px-4 rounded-xl subtle-panel text-xs h-[56px] overflow-hidden flex flex-col justify-center gap-0.5">
+            {hoveredInfo && hoveredInfo.cell && hoveredInfo.methodObj && hoveredInfo.caseObj ? (
+              <>
+                <div className="flex items-center gap-1.5 truncate">
+                  <span className="font-semibold text-[var(--ink-primary)] truncate">
+                    {hoveredInfo.methodObj.name}
+                  </span>
+                  <span className="text-[var(--ink-muted)] shrink-0">on</span>
+                  <span className="font-semibold text-[var(--accent-primary)] truncate">
+                    {hoveredInfo.caseObj.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 sm:gap-4 font-mono-num text-[11px] truncate">
+                  <span className="shrink-0">
+                    Truth: {formatNum(convertMiValue(hoveredInfo.cell.true_mi_nats, unit), 4)}{" "}
+                    {uLabel}
+                  </span>
+                  <span className="shrink-0">
+                    Mean: {formatNum(convertMiValue(hoveredInfo.cell.mean_mi_nats, unit), 4)}{" "}
+                    {uLabel}
+                  </span>
+                  <span className="shrink-0">
+                    RMSE: {formatNum(convertErrorScale(hoveredInfo.cell.rmse_nats, unit), 4)}{" "}
+                    {eLabel}
+                  </span>
+                  <span className="text-[var(--ink-muted)] truncate hidden sm:inline">
+                    Reps: [
+                    {hoveredInfo.cell.replicates
+                      .map((r) => formatNum(convertMiValue(r, unit), 3))
+                      .join(", ")}
+                    ]
+                  </span>
+                </div>
+              </>
+            ) : (
+              <span className="text-[var(--ink-muted)] truncate">
+                Hover over any cell to inspect exact ground truth, mean estimate, RMSE, and
+                replicates.
+              </span>
+            )}
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-separate border-spacing-[3px]">
+              <thead>
+                <tr>
+                  <th className="text-left py-1.5 px-1.5 text-[var(--ink-muted)] font-medium w-[158px]">
+                    Estimator
+                  </th>
+                  {data.benchmarks.fitted_model_cases.map((c) => (
+                    <th
+                      key={c.id}
+                      title={`${c.name} (True MI: ${formatNum(convertMiValue(c.true_mi_nats, unit), 4)} ${uLabel})`}
+                      className="py-1.5 px-1 text-center font-medium text-[var(--ink-secondary)] min-w-[60px]"
+                    >
+                      <div className="leading-tight text-[11px] whitespace-nowrap">
+                        {SHORT_CASE_LABELS[c.id] ?? c.name}
+                      </div>
+                      <div className="font-mono-num text-[10px] text-[var(--ink-muted)] font-normal mt-0.5">
+                        {formatNum(convertMiValue(c.true_mi_nats, unit), 3)}
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.leaderboard.map((m) => (
+                  <tr key={m.method}>
+                    <td className="py-1 px-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDrawerMethod(m)}
+                        className="text-left hover:text-[var(--accent-primary)] transition-colors cursor-pointer flex items-center gap-1.5 max-w-[155px]"
+                      >
+                        <span className="font-mono-num text-[10px] text-[var(--ink-muted)] w-4 shrink-0">
+                          {m.rank}.
+                        </span>
+                        <span className="font-medium truncate">{m.name}</span>
+                      </button>
+                    </td>
+                    {data.benchmarks.fitted_model_cases.map((c) => {
+                      const cell = data.fitted_matrix[m.method]?.[c.id];
+                      if (!cell) return <td key={c.id} />;
+                      const { bg, fg } = heatColor(cell.signed_rel_error_pct, cell.bias_nats, dark);
+                      const label =
+                        cell.signed_rel_error_pct === null
+                          ? formatSigned(convertErrorScale(cell.bias_nats, unit), 3)
+                          : `${formatSigned(cell.signed_rel_error_pct, 0)}%`;
+                      return (
+                        <td
+                          key={c.id}
+                          onMouseEnter={() => setHoverCell({ method: m.method, caseId: c.id })}
+                          onMouseLeave={() => setHoverCell(null)}
+                          onClick={() => setDrawerMethod(m)}
+                          style={{ backgroundColor: bg, color: fg }}
+                          className="py-1.5 px-1 text-center font-mono-num text-[11px] font-medium rounded-md cursor-pointer transition-shadow hover:ring-2 hover:ring-[var(--accent-primary)]"
+                        >
+                          {label}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: NOISE ROBUSTNESS CURVES */}
+      {tab === "noise" && (
+        <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex p-1 rounded-lg subtle-panel text-xs">
+                <button
+                  type="button"
+                  onClick={() => setNoiseSuite("additive")}
+                  className={`px-3 py-1.5 rounded-md font-medium cursor-pointer ${
+                    noiseSuite === "additive"
+                      ? "surface-card text-[var(--ink-primary)]"
+                      : "text-[var(--ink-secondary)]"
+                  }`}
+                >
+                  Additive Noise (<MathTex latex="d_x: 16 \to 1{,}024" />)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNoiseSuite("fixed")}
+                  className={`px-3 py-1.5 rounded-md font-medium cursor-pointer ${
+                    noiseSuite === "fixed"
+                      ? "surface-card text-[var(--ink-primary)]"
+                      : "text-[var(--ink-secondary)]"
+                  }`}
+                >
+                  Fixed Width (<MathTex latex="k: 1{,}024 \to 1" />)
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {data.benchmarks.noise_channels.map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => setChannelId(ch.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                    channelId === ch.id
+                      ? "bg-[var(--accent-primary)] text-white border-transparent"
+                      : "surface-card text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]"
+                  }`}
+                >
+                  {ch.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="text-xs text-[var(--ink-secondary)] flex flex-wrap items-center justify-between gap-2 subtle-panel px-4 py-2.5 rounded-xl">
+            <span>
+              <strong>{activeChannel.name}</strong> ({activeChannel.params}). True MI:{" "}
+              <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
+                {formatNum(convertMiValue(activeChannel.true_mi_nats, unit), 4)} {uLabel}
+              </span>{" "}
+              (constant across all noise levels).
+            </span>
+            <span className="text-[var(--ink-muted)]">
+              Dots show individual replicates; lines show replicate means.
+            </span>
+          </div>
+
+          {/* Interactive SVG Chart */}
+          <div className="w-full overflow-x-auto">
+            <svg viewBox="0 0 860 390" className="w-full min-w-[600px] h-auto select-none">
+              {(() => {
+                const padL = 74;
+                const padR = 30;
+                const padT = 26;
+                const padB = 56;
+                const plotW = 860 - padL - padR;
+                const plotH = 390 - padT - padB;
+                const nX = xLabels.length;
+                const xPos = (i: number) =>
+                  nX === 1 ? padL + plotW / 2 : padL + (i / (nX - 1)) * plotW;
+                const yPos = (val: number) => {
+                  const frac = (val - yBounds.min) / (yBounds.max - yBounds.min || 1);
+                  return padT + (1 - frac) * plotH;
+                };
+
+                const ticks = Array.from({ length: 6 }, (_, i) => {
+                  return yBounds.min + (i / 5) * (yBounds.max - yBounds.min);
+                });
+                const truthDisp = convertMiValue(activeChannel.true_mi_nats, unit);
+                const truthY = yPos(truthDisp);
+
+                return (
+                  <g>
+                    {/* Horizontal grid */}
+                    {ticks.map((t, i) => {
+                      const y = yPos(t);
+                      return (
+                        <g key={i}>
+                          <line
+                            x1={padL}
+                            x2={860 - padR}
+                            y1={y}
+                            y2={y}
+                            stroke="var(--border-hairline)"
+                            strokeDasharray="3 4"
+                          />
+                          <text
+                            x={padL - 10}
+                            y={y + 4}
+                            textAnchor="end"
+                            fill="var(--ink-muted)"
+                            fontSize="11"
+                            className="font-mono-num"
+                          >
+                            {t.toFixed(2)}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Zero line */}
+                    {yBounds.min < 0 && yBounds.max > 0 && (
+                      <line
+                        x1={padL}
+                        x2={860 - padR}
+                        y1={yPos(0)}
+                        y2={yPos(0)}
+                        stroke="var(--ink-muted)"
+                        strokeOpacity="0.45"
+                        strokeWidth="1"
+                      />
+                    )}
+
+                    {/* Ground truth horizontal reference line */}
+                    <line
+                      x1={padL}
+                      x2={860 - padR}
+                      y1={truthY}
+                      y2={truthY}
+                      stroke="var(--accent-verified)"
+                      strokeWidth="2"
+                      strokeDasharray="7 5"
+                    />
+                    <text
+                      x={860 - padR - 4}
+                      y={Math.max(padT + 14, Math.min(padT + plotH - 8, truthY - 7))}
+                      textAnchor="end"
+                      fill="var(--accent-verified)"
+                      fontSize="11"
+                      fontWeight="600"
+                      className="font-mono-num"
+                    >
+                      True MI = {formatNum(truthDisp, 4)} {uLabel}
+                    </text>
+
+                    {/* X axis labels */}
+                    {xLabels.map((lbl, i) => (
+                      <g key={lbl}>
+                        <line
+                          x1={xPos(i)}
+                          x2={xPos(i)}
+                          y1={padT + plotH}
+                          y2={padT + plotH + 6}
+                          stroke="var(--border-hairline)"
+                        />
+                        <text
+                          x={xPos(i)}
+                          y={padT + plotH + 22}
+                          textAnchor="middle"
+                          fill="var(--ink-secondary)"
+                          fontSize="12"
+                          className="font-mono-num"
+                        >
+                          {lbl}
+                        </text>
+                      </g>
+                    ))}
+                    <text
+                      x={padL + plotW / 2}
+                      y={382}
+                      textAnchor="middle"
+                      fill="var(--ink-muted)"
+                      fontSize="12"
+                    >
+                      {noiseSuite === "additive"
+                        ? "Total predictor width (16 informative features fixed)"
+                        : "Informative feature count (total width 1,024 fixed)"}
+                    </text>
+                    <text
+                      x={18}
+                      y={padT + plotH / 2}
+                      textAnchor="middle"
+                      fill="var(--ink-muted)"
+                      fontSize="12"
+                      transform={`rotate(-90 18 ${padT + plotH / 2})`}
+                    >
+                      Estimated MI ({uLabel})
+                    </text>
+
+                    {/* Method series */}
+                    {noiseSeries.map((s, sIdx) => {
+                      const singlePointSpread =
+                        nX === 1 ? (sIdx - (noiseSeries.length - 1) / 2) * 28 : 0;
+                      const pathD = s.points
+                        .map((pt, i) => {
+                          const x = xPos(i) + singlePointSpread;
+                          const y = yPos(convertMiValue(pt.mean_mi_nats, unit));
+                          return `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
+                        })
+                        .join(" ");
+
+                      return (
+                        <g key={s.method}>
+                          {s.points.length > 1 && (
+                            <path
+                              d={pathD}
+                              fill="none"
+                              stroke={s.color}
+                              strokeWidth="2.4"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          )}
+                          {s.points.map((pt, i) => {
+                            const x = xPos(i) + singlePointSpread;
+                            const yMean = yPos(convertMiValue(pt.mean_mi_nats, unit));
+                            return (
+                              <g key={i}>
+                                {pt.replicates.map((rep, rIdx) => (
+                                  <circle
+                                    key={rIdx}
+                                    cx={x + (rIdx === 0 ? -3 : 3)}
+                                    cy={yPos(convertMiValue(rep, unit))}
+                                    r="2.6"
+                                    fill={s.color}
+                                    fillOpacity="0.4"
+                                  />
+                                ))}
+                                <circle
+                                  cx={x}
+                                  cy={yMean}
+                                  r="4.5"
+                                  fill={s.color}
+                                  stroke="var(--bg-surface)"
+                                  strokeWidth="1.5"
+                                >
+                                  <title>
+                                    {`${s.name} (${xLabels[i]}): ${formatNum(
+                                      convertMiValue(pt.mean_mi_nats, unit),
+                                      4
+                                    )} ${uLabel}`}
+                                  </title>
+                                </circle>
+                              </g>
+                            );
+                          })}
+                        </g>
+                      );
+                    })}
+                  </g>
+                );
+              })()}
+            </svg>
+          </div>
+
+          {/* Method toggles */}
+          <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
+            <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
+              <span>Toggle estimators to plot ({activeMethods.length} selected):</span>
+              <button
+                type="button"
+                onClick={() => setActiveMethods(DEFAULT_NOISE_METHODS)}
+                className="text-[var(--accent-primary)] hover:underline cursor-pointer"
+              >
+                Reset default 6
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {data.leaderboard.map((m) => {
+                const idx = activeMethods.indexOf(m.method);
+                const selected = idx !== -1;
+                const color = selected ? METHOD_PALETTE[idx % METHOD_PALETTE.length] : undefined;
+                return (
+                  <button
+                    key={m.method}
+                    type="button"
+                    onClick={() => toggleNoiseMethod(m.method)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 transition-all cursor-pointer ${
+                      selected
+                        ? "surface-card text-[var(--ink-primary)] shadow-xs"
+                        : "border-transparent bg-[var(--bg-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                    }`}
+                    style={selected ? { borderColor: color } : undefined}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: color ?? "var(--ink-muted)", opacity: selected ? 1 : 0.35 }}
+                    />
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: SIDE-BY-SIDE COMPARATOR */}
+      {tab === "compare" && (
+        <div className="space-y-6">
+          <div className="surface-card rounded-2xl p-5 space-y-3">
+            <div className="text-xs font-medium text-[var(--ink-secondary)]">
+              Select 2 to 4 estimators to compare head-to-head ({compareMethods.length}/4):
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {data.leaderboard.map((m) => {
+                const idx = compareMethods.indexOf(m.method);
+                const selected = idx !== -1;
+                const color = selected ? METHOD_PALETTE[idx % METHOD_PALETTE.length] : undefined;
+                return (
+                  <button
+                    key={m.method}
+                    type="button"
+                    onClick={() => toggleCompareMethod(m.method)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 cursor-pointer ${
+                      selected
+                        ? "surface-card text-[var(--ink-primary)] shadow-xs"
+                        : "border-transparent bg-[var(--bg-subtle)] text-[var(--ink-muted)]"
+                    }`}
+                    style={selected ? { borderColor: color } : undefined}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: color ?? "var(--ink-muted)", opacity: selected ? 1 : 0.35 }}
+                    />
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Head-to-head cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {compareMethods.map((mId, idx) => {
+              const m = data.leaderboard.find((r) => r.method === mId);
+              if (!m) return null;
+              const color = METHOD_PALETTE[idx % METHOD_PALETTE.length];
+              return (
+                <div
+                  key={m.method}
+                  className="surface-card rounded-xl p-4 space-y-3 border-t-4"
+                  style={{ borderTopColor: color }}
+                >
+                  <div>
+                    <div className="text-[11px] font-mono-num text-[var(--ink-muted)]">
+                      Rank #{m.rank} · {m.family}
+                    </div>
+                    <h3 className="font-editorial text-lg font-semibold mt-0.5">{m.name}</h3>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 font-mono-num text-xs">
+                    <div className="p-2 rounded subtle-panel">
+                      <div className="text-[10px] text-[var(--ink-muted)]">Overall</div>
+                      <div className="font-semibold">
+                        {formatNum(convertErrorScale(m.overall_equal_suite_rmse_nats, unit), 4)}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded subtle-panel">
+                      <div className="text-[10px] text-[var(--ink-muted)]">Null RMSE</div>
+                      <div className="font-semibold">
+                        {formatNum(convertErrorScale(m.overall_null_rmse_nats, unit), 4)}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    {m.strengths}
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed border-t border-[var(--border-hairline)] pt-2">
+                    <strong>Limit:</strong> {m.limitations}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Case-by-case bar comparison */}
+          <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <h3 className="font-editorial text-xl font-semibold">
+              Fitted-Model Mean Estimates vs. Population Truth ({uLabel})
+            </h3>
+            <div className="space-y-4">
+              {data.benchmarks.fitted_model_cases.map((c) => {
+                const truthDisp = convertMiValue(c.true_mi_nats, unit);
+                const estValues = compareMethods.map((mId) => {
+                  const cell = data.fitted_matrix[mId]?.[c.id];
+                  return cell ? convertMiValue(cell.mean_mi_nats, unit) : 0;
+                });
+                const hasNeg = estValues.some((v) => v < 0);
+                const minScale = hasNeg ? Math.min(-0.5, ...estValues) * 1.1 : 0;
+                const maxScale = Math.max(
+                  unit === "linfoot" ? 1.0 : unit === "bits" ? 1.5 : 1.05,
+                  truthDisp * 1.12,
+                  ...estValues
+                );
+                const span = maxScale - minScale || 1;
+                const toPct = (v: number) =>
+                  Math.min(100, Math.max(0, ((v - minScale) / span) * 100));
+                const zeroPct = toPct(0);
+                const truthPct = toPct(truthDisp);
+
+                return (
+                  <div key={c.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold">{c.name}</span>
+                      <span className="font-mono-num text-[var(--accent-verified)] font-medium">
+                        Truth: {formatNum(truthDisp, 4)} {uLabel}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      {compareMethods.map((mId, idx) => {
+                        const cell = data.fitted_matrix[mId]?.[c.id];
+                        const mName = data.leaderboard.find((r) => r.method === mId)?.name ?? mId;
+                        if (!cell) return null;
+                        const estDisp = convertMiValue(cell.mean_mi_nats, unit);
+                        const valPct = toPct(estDisp);
+                        const barLeft = Math.min(zeroPct, valPct);
+                        const barWidth = Math.max(0.8, Math.abs(valPct - zeroPct));
+                        return (
+                          <div key={mId} className="flex items-center gap-3 text-xs">
+                            <span className="w-36 truncate text-[var(--ink-secondary)]">
+                              {mName}
+                            </span>
+                            <div className="flex-1 h-4 rounded bg-[var(--bg-subtle)] relative overflow-hidden">
+                              {hasNeg && (
+                                <div
+                                  className="absolute top-0 bottom-0 w-px bg-[var(--ink-muted)]/40"
+                                  style={{ left: `${zeroPct}%` }}
+                                />
+                              )}
+                              <div
+                                className="absolute top-0 bottom-0 rounded transition-all"
+                                style={{
+                                  left: `${barLeft}%`,
+                                  width: `${barWidth}%`,
+                                  backgroundColor:
+                                    estDisp < 0
+                                      ? "#dc2626"
+                                      : METHOD_PALETTE[idx % METHOD_PALETTE.length],
+                                  opacity: 0.82,
+                                }}
+                              />
+                              <div
+                                className="absolute top-0 bottom-0 w-0.5 bg-[var(--accent-verified)]"
+                                style={{ left: `${truthPct}%` }}
+                                title={`Truth: ${formatNum(truthDisp, 4)}`}
+                              />
+                            </div>
+                            <span className="w-16 text-right font-mono-num text-[11px]">
+                              {formatNum(estDisp, 3)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <MethodDrawer
+        entry={drawerMethod}
+        cases={data.benchmarks.fitted_model_cases}
+        fittedRow={drawerMethod ? data.fitted_matrix[drawerMethod.method] : undefined}
+        paper={drawerMethod ? papersById[drawerMethod.paper_id] : undefined}
+        unit={unit}
+        onClose={() => setDrawerMethod(null)}
+      />
+    </div>
+  );
+}

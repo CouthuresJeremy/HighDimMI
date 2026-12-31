@@ -1,0 +1,5 @@
+# Separate flows with Gaussian latent MI
+
+`gaussian_flow_mi(x, y, ridge=0.001)` learns a bijection separately in each block. After an affine standardization, an additive coupling keeps up to eight anchor coordinates and subtracts a fitted function of their squared values from the remaining coordinates. Inversion adds the same function back, using the unchanged anchors. Next, each scalar coordinate selects an identity or an asinh tail map by Gaussian profile likelihood with the map's Jacobian term. All maps have explicit inverses.
+
+The regularized Gaussian fitted to the resulting paired latent rows has closed-form canonical-correlation MI. Applying the inverses separately preserves that exact model MI. The implementation uses additive coupling and a finite menu of tail transforms, with staged fits and a Gaussian latent dependence structure. Use `--method gaussian-flow` on the CLI. [Normalizing flows for MI estimation](https://arxiv.org/abs/2403.02187) · [Coupling layers](https://arxiv.org/abs/1605.08803)

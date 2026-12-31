@@ -1,0 +1,49 @@
+name: HighDimMI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-and-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install HighDimMI
+        run: python -m pip install -e .
+      - name: Run Python unit tests
+        run: python -m unittest discover -s tests
+      - name: Verify dataset SHA-256 manifest
+        run: python -m highdimmi benchmark-manifest --verify benchmarks/dataset-manifest.csv
+      - name: Verify site data generation
+        run: python scripts/build_site_data.py --check
+      - name: Verify submission templates
+        run: |
+          python scripts/verify_submission.py submissions/templates/estimator_template
+          python scripts/verify_submission.py submissions/templates/challenge_template --kind challenge
+
+  build-site:
+    runs-on: ubuntu-latest
+    needs: python-and-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: site/package-lock.json
+      - name: Generate benchmark data JSON
+        run: python scripts/build_site_data.py
+      - name: Install and build site
+        working-directory: site
+        run: |
+          npm ci
+          npm run build

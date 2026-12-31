@@ -1,0 +1,19 @@
+{
+  "id": "example-gaussian-baseline",
+  "name": "Example Gaussian Baseline",
+  "author": "Your Name or Pseudonym",
+  "author_handle": "@your_github_handle",
+  "affiliation": "Optional Institution",
+  "family": "Analytical Fitted Model",
+  "origin": "Community Submission",
+  "supported_shapes": "Vector-vector / Vector-scalar",
+  "rank_invariant": false,
+  "summary": "Minimal template estimator computing regularized canonical-correlation Gaussian MI.",
+  "assumptions": "Linear cross-covariance between standardized blocks.",
+  "paper_url": "",
+  "repo_url": "",
+  "version": "0.1.0",
+  "status": "pending",
+  "verified_by": null,
+  "verified_at": null
+}

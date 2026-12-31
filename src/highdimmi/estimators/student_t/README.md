@@ -1,0 +1,5 @@
+# Elliptical Student-t MI
+
+`student_t_mi(x, y, df=None, ridge=0.001)` estimates one elliptical Student-t model with a common tail parameter. It standardizes the observed columns, estimates an initial regularized scatter, and matches centered log quantiles of squared Mahalanobis radii to those of an F distribution. The comparison eliminates the unknown radius scale. A finite tail fit gets one scatter update with weights $(\nu+d)/(\nu+r_i^2)$. Pass `df` to fix the degrees of freedom, with `np.inf` selecting the Gaussian limit.
+
+The exact model MI equals the Gaussian scatter MI plus $f(\nu)+f(\nu+d_x+d_y)-f(\nu+d_x)-f(\nu+d_y)$, where $f(t)=\log\Gamma(t/2)-(t/2)\psi(t/2)$. The shared radial scale can carry information even with zero cross-correlation. The sample fit uses radial quantile matching and a scatter update, so performance depends on how well a common elliptical scale describes the data. Use `--method student-t` on the CLI. [Student-t MI formula and correction](https://onlinelibrary.wiley.com/doi/10.1111/sjos.12718)

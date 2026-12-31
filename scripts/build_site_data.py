@@ -1,0 +1,513 @@
+#!/usr/bin/env python3
+"""Build verified JSON payload for the HighDimMI web leaderboard from raw benchmark CSVs.
+
+Usage:
+    python scripts/build_site_data.py
+    python scripts/build_site_data.py --check
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+BENCHMARKS_DIR = ROOT / "benchmarks"
+DATA_DIR = ROOT / "data"
+SITE_OUT = ROOT / "site" / "src" / "generated" / "benchmark-data.json"
+
+SUITE_FILES = {
+    "fitted-models": BENCHMARKS_DIR / "fitted-models.csv",
+    "additive-noise": BENCHMARKS_DIR / "non-gaussian-noise-all-methods.csv",
+    "fixed-width": BENCHMARKS_DIR / "non-gaussian-noise-fixed-all-methods.csv",
+}
+
+EXPECTED_COVERAGE = 88
+SEED_TOLERANCE = 1e-12
+
+
+def linfoot_rho(mi_nats: float) -> float:
+    """Signed Linfoot informational correlation: sign(I) * sqrt(1 - exp(-2|I|))."""
+    if mi_nats == 0.0:
+        return 0.0
+    mag = math.sqrt(max(0.0, 1.0 - math.exp(-2.0 * abs(mi_nats))))
+    return mag if mi_nats >= 0.0 else -mag
+
+
+def read_suite_rows(suite_id: str, path: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    seen_keys: set[tuple[Any, ...]] = set()
+    truth_by_dataset: dict[tuple[Any, ...], float] = {}
+
+    with path.open("r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for line_no, raw in enumerate(reader, start=2):
+            case = raw["case"].strip()
+            replicate = int(raw["replicate"])
+            seed = int(raw["seed"])
+            n_samples = int(raw["n_samples"])
+            x_features = int(raw["x_features"])
+            y_features = int(raw["y_features"])
+            informative_features = (
+                int(raw["informative_features"])
+                if raw.get("informative_features") not in (None, "")
+                else None
+            )
+            noise_features = (
+                int(raw["noise_features"])
+                if raw.get("noise_features") not in (None, "")
+                else None
+            )
+            noise_fraction = (
+                float(raw["noise_fraction"])
+                if raw.get("noise_fraction") not in (None, "")
+                else None
+            )
+            method = raw["method"].strip()
+            backend = (raw.get("backend") or "").strip()
+            true_mi = float(raw["true_mi_nats"])
+            mi_nats = float(raw["mi_nats"])
+            error_nats = float(raw["error_nats"])
+
+            if not (math.isfinite(true_mi) and math.isfinite(mi_nats) and math.isfinite(error_nats)):
+                raise ValueError(f"Non-finite value in {path.name}:{line_no}")
+            if abs((mi_nats - true_mi) - error_nats) > 1e-12:
+                raise ValueError(
+                    f"Signed error mismatch in {path.name}:{line_no}: "
+                    f"{mi_nats - true_mi} vs {error_nats}"
+                )
+
+            ds_key = (suite_id, case, x_features, informative_features, replicate, seed)
+            row_key = ds_key + (method,)
+            if row_key in seen_keys:
+                raise ValueError(f"Duplicate row key {row_key} in {path.name}:{line_no}")
+            seen_keys.add(row_key)
+
+            if ds_key in truth_by_dataset:
+                if abs(truth_by_dataset[ds_key] - true_mi) > 1e-12:
+                    raise ValueError(f"Inconsistent true_mi_nats for {ds_key}")
+            else:
+                truth_by_dataset[ds_key] = true_mi
+
+            rows.append(
+                {
+                    "suite": suite_id,
+                    "case": case,
+                    "replicate": replicate,
+                    "seed": seed,
+                    "n_samples": n_samples,
+                    "x_features": x_features,
+                    "y_features": y_features,
+                    "informative_features": informative_features,
+                    "noise_features": noise_features,
+                    "noise_fraction": noise_fraction,
+                    "method": method,
+                    "backend": backend,
+                    "true_mi_nats": true_mi,
+                    "mi_nats": mi_nats,
+                    "error_nats": error_nats,
+                }
+            )
+    return rows
+
+
+def rmse(errors: list[float]) -> float:
+    return math.sqrt(sum(e * e for e in errors) / len(errors))
+
+
+def mae(errors: list[float]) -> float:
+    return sum(abs(e) for e in errors) / len(errors)
+
+
+def mean(vals: list[float]) -> float:
+    return sum(vals) / len(vals)
+
+
+def read_manifest_summary(path: Path) -> dict[str, Any]:
+    total = 0
+    by_suite: dict[str, int] = defaultdict(int)
+    sample_hashes: list[dict[str, Any]] = []
+    with path.open("r", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            total += 1
+            by_suite[row["suite"]] += 1
+            if row["suite"] == "benchmark-models" and row["replicate"] == "0":
+                sample_hashes.append(
+                    {
+                        "case": row["case"],
+                        "seed": int(row["seed"]),
+                        "n_samples": int(row["n_samples"]),
+                        "x_features": int(row["x_features"]),
+                        "sha256": row["dataset_sha256"],
+                    }
+                )
+    return {
+        "total_datasets": total,
+        "by_suite": dict(by_suite),
+        "models_rep0_hashes": sample_hashes,
+    }
+
+
+def build_payload() -> dict[str, Any]:
+    literature = json.loads((DATA_DIR / "literature.json").read_text(encoding="utf-8"))
+    methods_catalog = json.loads((DATA_DIR / "methods_catalog.json").read_text(encoding="utf-8"))
+    benchmarks_catalog = json.loads(
+        (DATA_DIR / "benchmarks_catalog.json").read_text(encoding="utf-8")
+    )
+    method_meta = {m["id"]: m for m in methods_catalog["methods"]}
+
+    all_rows: list[dict[str, Any]] = []
+    rows_by_suite: dict[str, list[dict[str, Any]]] = {}
+    for suite_id, path in SUITE_FILES.items():
+        suite_rows = read_suite_rows(suite_id, path)
+        rows_by_suite[suite_id] = suite_rows
+        all_rows.extend(suite_rows)
+
+    methods_seen = sorted({r["method"] for r in all_rows})
+    missing_meta = [m for m in methods_seen if m not in method_meta]
+    if missing_meta:
+        raise ValueError(f"Methods missing from data/methods_catalog.json: {missing_meta}")
+
+    # Build leaderboard summary per method
+    leaderboard: list[dict[str, Any]] = []
+    for m_id in methods_seen:
+        m_rows = [r for r in all_rows if r["method"] == m_id]
+        if len(m_rows) != EXPECTED_COVERAGE:
+            raise ValueError(f"Coverage mismatch for {m_id}: {len(m_rows)} != {EXPECTED_COVERAGE}")
+
+        suite_metrics: dict[str, dict[str, float]] = {}
+        for s_id in ("fitted-models", "additive-noise", "fixed-width"):
+            s_rows = [r for r in m_rows if r["suite"] == s_id]
+            s_errs = [r["error_nats"] for r in s_rows]
+            null_rows = [r for r in s_rows if r["true_mi_nats"] == 0.0]
+            null_errs = [r["error_nats"] for r in null_rows]
+            suite_metrics[s_id] = {
+                "rmse_nats": rmse(s_errs),
+                "mse_nats2": sum(e * e for e in s_errs) / len(s_errs),
+                "mae_nats": mae(s_errs),
+                "bias_nats": mean(s_errs),
+                "null_rmse_nats": rmse(null_errs),
+                "null_bias_nats": mean(null_errs),
+                "count": len(s_rows),
+            }
+
+        m_mse = suite_metrics["fitted-models"]["mse_nats2"]
+        a_mse = suite_metrics["additive-noise"]["mse_nats2"]
+        f_mse = suite_metrics["fixed-width"]["mse_nats2"]
+        m_rmse = suite_metrics["fitted-models"]["rmse_nats"]
+        a_rmse = suite_metrics["additive-noise"]["rmse_nats"]
+        f_rmse = suite_metrics["fixed-width"]["rmse_nats"]
+
+        equal_suite_rmse = math.sqrt((m_mse + a_mse + f_mse) / 3.0)
+        geom_mean_rmse = (m_rmse * a_rmse * f_rmse) ** (1.0 / 3.0)
+        max_suite_rmse = max(m_rmse, a_rmse, f_rmse)
+        equal_suite_mae = (
+            suite_metrics["fitted-models"]["mae_nats"]
+            + suite_metrics["additive-noise"]["mae_nats"]
+            + suite_metrics["fixed-width"]["mae_nats"]
+        ) / 3.0
+        equal_suite_null_rmse = math.sqrt(
+            (
+                suite_metrics["fitted-models"]["null_rmse_nats"] ** 2
+                + suite_metrics["additive-noise"]["null_rmse_nats"] ** 2
+                + suite_metrics["fixed-width"]["null_rmse_nats"] ** 2
+            )
+            / 3.0
+        )
+
+        # Signed bias across positive-MI conditions (for diagnostic display)
+        pos_rows = [r for r in m_rows if r["true_mi_nats"] > 0.0]
+        mean_signed_bias_pos = mean([r["error_nats"] for r in pos_rows])
+
+        meta = method_meta[m_id]
+        leaderboard.append(
+            {
+                "method": m_id,
+                "name": meta["name"],
+                "year": meta.get("year", 2026),
+                "family": meta["family"],
+                "origin": meta["origin"],
+                "author": meta.get("author", "Unknown"),
+                "author_handle": meta.get("author_handle", ""),
+                "supported_shapes": meta["supported_shapes"],
+                "rank_invariant": meta["rank_invariant"],
+                "verification_status": meta["verification_status"],
+                "verified_by": meta["verified_by"],
+                "version": meta["version"],
+                "overall_equal_suite_rmse_nats": equal_suite_rmse,
+                "overall_geom_mean_rmse_nats": geom_mean_rmse,
+                "overall_max_suite_rmse_nats": max_suite_rmse,
+                "overall_equal_suite_mae_nats": equal_suite_mae,
+                "overall_null_rmse_nats": equal_suite_null_rmse,
+                "positive_bias_nats": mean_signed_bias_pos,
+                "models_rmse_nats": m_rmse,
+                "additive_rmse_nats": a_rmse,
+                "fixed_rmse_nats": f_rmse,
+                "models_null_rmse_nats": suite_metrics["fitted-models"]["null_rmse_nats"],
+                "additive_null_rmse_nats": suite_metrics["additive-noise"]["null_rmse_nats"],
+                "fixed_null_rmse_nats": suite_metrics["fixed-width"]["null_rmse_nats"],
+                "models_null_bias_nats": suite_metrics["fitted-models"]["null_bias_nats"],
+                "additive_null_bias_nats": suite_metrics["additive-noise"]["null_bias_nats"],
+                "fixed_null_bias_nats": suite_metrics["fixed-width"]["null_bias_nats"],
+                "coverage_count": len(m_rows),
+                "coverage_expected": EXPECTED_COVERAGE,
+                "wall_time_s": None,
+                "peak_rss_mb": None,
+                "summary": meta["summary"],
+                "assumptions": meta["assumptions"],
+                "strengths": meta["strengths"],
+                "limitations": meta["limitations"],
+                "paper_id": meta["paper_id"],
+                "code_path": meta["code_path"],
+            }
+        )
+
+    leaderboard.sort(key=lambda r: r["overall_equal_suite_rmse_nats"])
+    for idx, entry in enumerate(leaderboard, start=1):
+        entry["rank"] = idx
+
+    # Build fitted-models matrix (method x case) and per-case frontier
+    case_order = [c["id"] for c in benchmarks_catalog["fitted_model_cases"]]
+    fitted_rows = rows_by_suite["fitted-models"]
+    fitted_matrix: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    per_case_frontier: list[dict[str, Any]] = []
+
+    for case_info in benchmarks_catalog["fitted_model_cases"]:
+        c_id = case_info["id"]
+        best_entry = None
+        for m_id in methods_seen:
+            c_rows = [r for r in fitted_rows if r["method"] == m_id and r["case"] == c_id]
+            est_vals = [r["mi_nats"] for r in c_rows]
+            err_vals = [r["error_nats"] for r in c_rows]
+            truth = c_rows[0]["true_mi_nats"]
+            mean_est = mean(est_vals)
+            bias = mean(err_vals)
+            c_rmse = rmse(err_vals)
+            c_mae = mae(err_vals)
+            sd = statistics.stdev(est_vals) if len(est_vals) > 1 else 0.0
+            rel_err_pct = (100.0 * bias / truth) if truth > 0.0 else None
+
+            cell = {
+                "true_mi_nats": truth,
+                "true_linfoot_rho": linfoot_rho(truth),
+                "mean_mi_nats": mean_est,
+                "mean_linfoot_rho": linfoot_rho(mean_est),
+                "bias_nats": bias,
+                "rmse_nats": c_rmse,
+                "mae_nats": c_mae,
+                "sd_nats": sd,
+                "signed_rel_error_pct": rel_err_pct,
+                "replicates": est_vals,
+            }
+            fitted_matrix[m_id][c_id] = cell
+            if best_entry is None or c_rmse < best_entry["rmse_nats"]:
+                best_entry = {
+                    "case": c_id,
+                    "case_name": case_info["name"],
+                    "true_mi_nats": truth,
+                    "true_linfoot_rho": linfoot_rho(truth),
+                    "winner_method": m_id,
+                    "winner_name": method_meta[m_id]["name"],
+                    "winner_family": method_meta[m_id]["family"],
+                    "mean_mi_nats": mean_est,
+                    "rmse_nats": c_rmse,
+                    "bias_nats": bias,
+                    "signed_rel_error_pct": rel_err_pct,
+                    "challenge": case_info["challenge"],
+                }
+        if best_entry is not None:
+            per_case_frontier.append(best_entry)
+
+    # Build additive-noise curves: channel -> method -> list of points by x_features
+    additive_curves: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    add_rows = rows_by_suite["additive-noise"]
+    for ch in benchmarks_catalog["noise_channels"]:
+        ch_id = ch["id"]
+        for m_id in methods_seen:
+            for width in (16, 64, 256, 1024):
+                pts = [
+                    r
+                    for r in add_rows
+                    if r["case"] == ch_id and r["method"] == m_id and r["x_features"] == width
+                ]
+                est_vals = [r["mi_nats"] for r in pts]
+                err_vals = [r["error_nats"] for r in pts]
+                truth = pts[0]["true_mi_nats"]
+                bias = mean(err_vals)
+                additive_curves[ch_id][m_id].append(
+                    {
+                        "x_features": width,
+                        "informative_features": pts[0]["informative_features"],
+                        "noise_fraction": pts[0]["noise_fraction"],
+                        "true_mi_nats": truth,
+                        "mean_mi_nats": mean(est_vals),
+                        "bias_nats": bias,
+                        "rmse_nats": rmse(err_vals),
+                        "signed_rel_error_pct": (100.0 * bias / truth) if truth > 0.0 else None,
+                        "replicates": est_vals,
+                    }
+                )
+
+    # Build fixed-width curves: channel -> method -> list of points by informative_features
+    fixed_curves: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    fix_rows = rows_by_suite["fixed-width"]
+    for ch in benchmarks_catalog["noise_channels"]:
+        ch_id = ch["id"]
+        inf_counts = [0] if ch_id == "independent" else [1024, 512, 256, 64, 16, 1]
+        for m_id in methods_seen:
+            for inf_k in inf_counts:
+                pts = [
+                    r
+                    for r in fix_rows
+                    if r["case"] == ch_id
+                    and r["method"] == m_id
+                    and r["informative_features"] == inf_k
+                ]
+                est_vals = [r["mi_nats"] for r in pts]
+                err_vals = [r["error_nats"] for r in pts]
+                truth = pts[0]["true_mi_nats"]
+                bias = mean(err_vals)
+                fixed_curves[ch_id][m_id].append(
+                    {
+                        "x_features": 1024,
+                        "informative_features": inf_k,
+                        "noise_fraction": pts[0]["noise_fraction"],
+                        "true_mi_nats": truth,
+                        "mean_mi_nats": mean(est_vals),
+                        "bias_nats": bias,
+                        "rmse_nats": rmse(err_vals),
+                        "signed_rel_error_pct": (100.0 * bias / truth) if truth > 0.0 else None,
+                        "replicates": est_vals,
+                    }
+                )
+
+    manifest_summary = read_manifest_summary(BENCHMARKS_DIR / "dataset-manifest.csv")
+
+    # Build chronological history and best-so-far frontier across years (1948 -> 2026)
+    chronological = sorted(
+        leaderboard,
+        key=lambda r: (r["year"], r["overall_equal_suite_rmse_nats"]),
+    )
+    best_so_far = float("inf")
+    historical_points: list[dict[str, Any]] = []
+    for entry in chronological:
+        score = entry["overall_equal_suite_rmse_nats"]
+        is_record = score < best_so_far - 1e-12
+        if is_record:
+            best_so_far = score
+        historical_points.append(
+            {
+                "year": entry["year"],
+                "method": entry["method"],
+                "name": entry["name"],
+                "author": entry["author"],
+                "family": entry["family"],
+                "origin": entry["origin"],
+                "overall_rmse_nats": score,
+                "models_rmse_nats": entry["models_rmse_nats"],
+                "additive_rmse_nats": entry["additive_rmse_nats"],
+                "fixed_rmse_nats": entry["fixed_rmse_nats"],
+                "null_rmse_nats": entry["overall_null_rmse_nats"],
+                "is_record": is_record,
+                "frontier_rmse_nats": best_so_far,
+            }
+        )
+
+    return {
+        "meta": {
+            "benchmark_version": "0.3.0",
+            "protocol_status": "Public Development Benchmark",
+            "snapshot_date": "2026-12-31",
+            "maintainer": "Jeremy Couthures",
+            "total_evaluations": len(all_rows),
+            "method_count": len(leaderboard),
+            "suite_count": 3,
+            "replicates_per_condition": 2,
+            "coverage_expected": EXPECTED_COVERAGE,
+            "manifest": manifest_summary,
+        },
+        "leaderboard": leaderboard,
+        "historical_points": historical_points,
+        "case_order": case_order,
+        "fitted_matrix": {m: dict(v) for m, v in fitted_matrix.items()},
+        "per_case_frontier": per_case_frontier,
+        "additive_curves": {ch: dict(v) for ch, v in additive_curves.items()},
+        "fixed_curves": {ch: dict(v) for ch, v in fixed_curves.items()},
+        "benchmarks": benchmarks_catalog,
+        "literature": literature,
+    }
+
+
+def check_against_seed(payload: dict[str, Any], seed_csv: Path) -> None:
+    if not seed_csv.exists():
+        print(f"[INFO] Seed CSV not found at {seed_csv}; skipping external seed cross-check.")
+        return
+    by_method = {row["method"]: row for row in payload["leaderboard"]}
+    with seed_csv.open("r", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            m = row["method"]
+            calc = by_method[m]
+            for col in (
+                "overall_equal_suite_rmse_nats",
+                "models_rmse_nats",
+                "additive_rmse_nats",
+                "fixed_rmse_nats",
+                "models_null_rmse_nats",
+                "additive_null_rmse_nats",
+                "fixed_null_rmse_nats",
+            ):
+                expected = float(row[col])
+                actual = float(calc[col])
+                if abs(expected - actual) > SEED_TOLERANCE:
+                    raise AssertionError(
+                        f"Mismatch for {m}.{col}: expected {expected}, got {actual}"
+                    )
+            if int(row["rank"]) != calc["rank"]:
+                raise AssertionError(
+                    f"Rank mismatch for {m}: expected {row['rank']}, got {calc['rank']}"
+                )
+    print(f"[OK] All 16 methods match {seed_csv.name} within {SEED_TOLERANCE:.0e}.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build verified HighDimMI web data JSON.")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Validate calculations against seed leaderboard CSV if present.",
+    )
+    parser.add_argument(
+        "--seed-csv",
+        type=Path,
+        default=ROOT.parent / "HighDimMI_leaderboard_seed.csv",
+        help="Optional path to HighDimMI_leaderboard_seed.csv for cross-checking.",
+    )
+    args = parser.parse_args()
+
+    payload = build_payload()
+    if args.check:
+        check_against_seed(payload, args.seed_csv)
+
+    SITE_OUT.parent.mkdir(parents=True, exist_ok=True)
+    SITE_OUT.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(
+        f"[OK] Wrote {SITE_OUT.relative_to(ROOT)} "
+        f"({payload['meta']['method_count']} methods, "
+        f"{payload['meta']['total_evaluations']} evaluations)."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

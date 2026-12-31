@@ -1,0 +1,137 @@
+{
+  "suites": [
+    {
+      "id": "fitted-models",
+      "name": "Fitted Models",
+      "short_name": "Models",
+      "seed": 41,
+      "n_samples": 20000,
+      "x_features": 1024,
+      "y_features": 1,
+      "replicates": 2,
+      "conditions": 9,
+      "description": "Nine structurally diverse wide vector-scalar distributions (N = 20,000, d_x = 1,024, d_y = 1) probing linear, magnitude-only, heteroscedastic, nonlinear shear, elliptical heavy-tail, region-mixture, local-copula, and rare-event regimes."
+    },
+    {
+      "id": "additive-noise",
+      "name": "Additive Noise",
+      "short_name": "Additive",
+      "seed": 57,
+      "n_samples": 20000,
+      "x_features_list": [16, 64, 256, 1024],
+      "informative_features": 16,
+      "y_features": 1,
+      "replicates": 2,
+      "conditions": 16,
+      "description": "Holds 16 informative predictors and the outcome fixed within each replicate while appending independent uniform noise columns up to d_x = 1,024. True MI is strictly invariant across widths."
+    },
+    {
+      "id": "fixed-width",
+      "name": "Fixed-Width Sparsity",
+      "short_name": "Fixed Width",
+      "seed": 57,
+      "n_samples": 20000,
+      "x_features": 1024,
+      "informative_list": [1024, 512, 256, 64, 16, 1],
+      "y_features": 1,
+      "replicates": 2,
+      "conditions": 19,
+      "description": "Fixes total predictor width at d_x = 1,024 while concentrating the exact same population MI into fewer informative coordinates (1,024 down to 1), plus an independent null control."
+    }
+  ],
+  "fitted_model_cases": [
+    {
+      "id": "independent",
+      "name": "Independent (Null)",
+      "true_mi_nats": 0.0,
+      "formula_latex": "X \\perp Y \\implies I(X; Y) = 0",
+      "challenge": "False-positive control and finite-sample covariance/overfitting bias at d_x = 1,024."
+    },
+    {
+      "id": "dense-gaussian",
+      "name": "Dense Gaussian",
+      "true_mi_nats": 0.3366722765805975,
+      "formula_latex": "S = \\frac{1}{\\sqrt{d}}\\sum_{j=1}^{d} X_j,\\quad Y = \\rho S + \\sqrt{1-\\rho^2}\\,\\varepsilon,\\quad I = -\\tfrac{1}{2}\\ln(1-\\rho^2)",
+      "challenge": "One linear Gaussian channel distributed equally across all 1,024 predictors (rho = 0.7); defeats univariate screening."
+    },
+    {
+      "id": "sparse-nonlinear",
+      "name": "Sparse Nonlinear",
+      "true_mi_nats": 0.3366722765805975,
+      "formula_latex": "X_0 = \\epsilon\\,\\Phi(S),\\; \\epsilon \\in \\{\\pm 1\\},\\quad Y = \\rho S + \\sqrt{1-\\rho^2}\\,\\varepsilon",
+      "challenge": "One predictor carries the signal strictly through its magnitude |X_0|; zero linear correlation with Y."
+    },
+    {
+      "id": "scale-only",
+      "name": "Scale-Only (Heteroscedastic)",
+      "true_mi_nats": 0.2534709333495567,
+      "formula_latex": "Y \\mid X \\sim \\mathcal{N}(0, \\sigma(X)^2),\\quad \\sigma(X) \\in \\{0.5, 2\\}",
+      "challenge": "Conditional mean E[Y|X] = 0 everywhere; information lies purely in conditional variance (1-D quadrature truth)."
+    },
+    {
+      "id": "separate-shear",
+      "name": "Separate Shear",
+      "true_mi_nats": 0.5108256237659907,
+      "formula_latex": "\\tilde{X} = T(X) \\text{ invertible nonlinear shear} \\implies I(\\tilde{X}; Y) = I(X; Y)",
+      "challenge": "Invertible nonlinear shear inside X preserves true MI identically but destroys linear cross-covariance."
+    },
+    {
+      "id": "student-t-model",
+      "name": "Student-t (Common Scale)",
+      "true_mi_nats": 0.3927082702960883,
+      "formula_latex": "(X, Y) \\sim t_{\\nu=3}(0, \\Sigma),\\quad I = I_{\\mathrm{Gauss}}(\\Sigma) + \\Delta_{\\mathrm{tail}}(\\nu, d_x, d_y)",
+      "challenge": "Shared heavy-tail radial scale across all 1,025 coordinates generates MI even beyond linear correlation."
+    },
+    {
+      "id": "label-mixture",
+      "name": "Label Mixture (6 Regions)",
+      "true_mi_nats": 0.9447198967477229,
+      "formula_latex": "K = 6 \\text{ regions},\\quad P(L_Y = L_X) = 0.75,\\quad I = H(L_Y) - H(L_Y \\mid L_X)",
+      "challenge": "Multi-modal piecewise dependence across 6 disjoint regions with exact discrete label MI."
+    },
+    {
+      "id": "local-copulas",
+      "name": "Local Copulas",
+      "true_mi_nats": 0.833711791215499,
+      "formula_latex": "I = I(L_X; L_Y) - \\tfrac{1}{2}\\sum_{i,j} w_{ij}\\ln(1 - c_{ij}^2),\\quad c_{ij} = \\pm 0.85",
+      "challenge": "Combines correlated region labels with opposing-sign local Gaussian correlations (+0.85 and -0.85)."
+    },
+    {
+      "id": "rare-labels",
+      "name": "Rare Labels (Needle)",
+      "true_mi_nats": 0.05920624675007898,
+      "formula_latex": "K = 10^5 \\text{ regions},\\quad P(\\text{copy}) = 0.01",
+      "challenge": "Extreme stress test: true MI is concentrated in tiny rare events, illustrating finite-sample fundamental limits."
+    }
+  ],
+  "noise_channels": [
+    {
+      "id": "independent",
+      "name": "Independent Control",
+      "true_mi_nats": 0.0,
+      "params": "Independent uniform X, Y",
+      "formula_latex": "I(X; Y) = 0"
+    },
+    {
+      "id": "student-t",
+      "name": "Student-t Copula",
+      "true_mi_nats": 0.2655549619647797,
+      "params": "df = 3, rho = 0.6",
+      "formula_latex": "C_{t}(\\nu=3, \\rho=0.6) \\text{ on latent index } S"
+    },
+    {
+      "id": "clayton",
+      "name": "Clayton Copula",
+      "true_mi_nats": 0.4319462479248745,
+      "params": "theta = 2",
+      "formula_latex": "C_{\\mathrm{Clayton}}(\\theta=2) \\text{ (asymmetric lower-tail dependence)}"
+    },
+    {
+      "id": "wrapped-von-mises",
+      "name": "Wrapped von Mises",
+      "true_mi_nats": 0.5715560602059956,
+      "params": "kappa = 2 (circular)",
+      "formula_latex": "U_Y = (U_S + \\Theta) \\bmod 1,\\; \\Theta \\sim \\mathrm{vM}(0, \\kappa=2)"
+    }
+  ]
+}

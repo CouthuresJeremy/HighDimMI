@@ -1,0 +1,11 @@
+{
+  "id": "example-quadratic-channel",
+  "name": "Example Quadratic Channel",
+  "author": "Your Name",
+  "family": "Nonlinear Single-Index",
+  "summary": "Template challenge with exact Gaussian-channel MI after an invertible rank-preserving transform.",
+  "challenge": "Tests whether an estimator recovers MI under a monotone nonlinear coordinate warp.",
+  "truth_method": "Closed-form Gaussian entropy difference",
+  "status": "pending",
+  "verified_by": null
+}

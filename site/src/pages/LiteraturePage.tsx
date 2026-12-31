@@ -1,0 +1,304 @@
+import { useMemo, useState } from "react";
+import { ExternalLink, GitPullRequest } from "lucide-react";
+import type { BenchmarkPayload, PageId, UnitMode } from "../types";
+import { MathTex } from "../components/MathTex";
+import { HistoryChart } from "../components/HistoryChart";
+import { convertErrorScale, errorUnitLabel, formatNum } from "../utils/metrics";
+
+interface LiteraturePageProps {
+  data: BenchmarkPayload;
+  unit: UnitMode;
+  onNavigate: (page: PageId) => void;
+}
+
+export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) {
+  const [category, setCategory] = useState<string>("All");
+  const eLabel = errorUnitLabel(unit);
+
+  const categories = useMemo(() => {
+    const uniq = Array.from(new Set(data.literature.papers.map((p) => p.category)));
+    return ["All", ...uniq];
+  }, [data.literature.papers]);
+
+  const filteredPapers = useMemo(() => {
+    const list =
+      category === "All"
+        ? data.literature.papers
+        : data.literature.papers.filter((p) => p.category === category);
+    return [...list].sort((a, b) => b.year - a.year);
+  }, [data.literature.papers, category]);
+
+  const recordMilestones = useMemo(() => {
+    return data.historical_points.filter((p) => p.is_record);
+  }, [data.historical_points]);
+
+  return (
+    <div className="space-y-10 max-w-5xl mx-auto">
+      <header className="space-y-3">
+        <div className="text-xs font-mono-num uppercase tracking-wider text-[var(--accent-primary)] font-semibold">
+          Field History &amp; Research Credit
+        </div>
+        <h1 className="font-editorial text-3xl sm:text-4xl font-medium tracking-tight">
+          History of Performance &amp; Literature
+        </h1>
+        <p className="text-sm sm:text-base text-[var(--ink-secondary)] leading-relaxed max-w-3xl">
+          High-dimensional mutual information estimation builds on nearly 80 years of work in
+          information theory, statistics, and machine learning. Here we track how methods from 1948
+          to 2026 perform on the exact same <MathTex latex="d_x = 1{,}024" /> benchmark, alongside
+          related benchmarks like BMI and mutinfo.
+        </p>
+      </header>
+
+      {/* Historical Performance Chart (1948 to 2026) */}
+      <section className="surface-card rounded-2xl p-5 sm:p-7 space-y-6">
+        <HistoryChart points={data.historical_points} unit={unit} />
+
+        {/* Record-Breaking Milestones Table */}
+        <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
+          <h3 className="text-sm font-semibold">
+            Overall Frontier Progression (Equal-Suite RMSE on HighDimMI)
+          </h3>
+          <div className="overflow-x-auto rounded-xl border border-[var(--border-hairline)]">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-[var(--bg-subtle)] text-[var(--ink-muted)]">
+                <tr>
+                  <th className="py-2.5 px-3 font-medium">Year</th>
+                  <th className="py-2.5 px-3 font-medium">Method</th>
+                  <th className="py-2.5 px-3 font-medium">Authors / Credit</th>
+                  <th className="py-2.5 px-3 font-medium">Family</th>
+                  <th className="py-2.5 px-3 text-right font-medium">Overall RMSE ({eLabel})</th>
+                  <th className="py-2.5 px-3 text-right font-medium">Null RMSE</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline)]">
+                {recordMilestones.map((m) => (
+                  <tr key={m.method} className="hover:bg-[var(--bg-subtle)]/50">
+                    <td className="py-2.5 px-3 font-mono-num font-semibold text-[var(--accent-verified)]">
+                      {m.year}
+                    </td>
+                    <td className="py-2.5 px-3 font-semibold text-[var(--ink-primary)]">
+                      {m.name}
+                    </td>
+                    <td className="py-2.5 px-3 text-[var(--ink-secondary)]">{m.author}</td>
+                    <td className="py-2.5 px-3 text-[var(--ink-muted)]">{m.family}</td>
+                    <td className="py-2.5 px-3 text-right font-mono-num font-semibold">
+                      {formatNum(convertErrorScale(m.overall_rmse_nats, unit), 4)}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono-num text-[var(--ink-muted)]">
+                      {formatNum(convertErrorScale(m.null_rmse_nats, unit), 4)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Note: Separate Gaussian Flow (2024, Butakov et al. / HighDimMI) holds the current best
+            score on the Fixed-Width Sparsity suite (0.2619 nats) and on nonlinear shears (0.0177
+            nats). Use the suite tabs above the chart to view each track separately.
+          </p>
+        </div>
+      </section>
+
+      {/* HighDimMI Benchmark Development Timeline (from Git history) */}
+      <section className="surface-card rounded-2xl p-6 sm:p-7 space-y-4">
+        <h2 className="font-editorial text-2xl font-semibold">
+          HighDimMI Benchmark Release History
+        </h2>
+        <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
+          Key milestones recorded in the HighDimMI Git history and development log (preserved in{" "}
+          <code className="px-1 py-0.5 rounded subtle-panel">docs/DEVELOPMENT_FEEDBACK.md</code>).
+        </p>
+        <ol className="space-y-3 border-l-2 border-[var(--border-hairline)] pl-4 ml-2">
+          {data.literature.benchmark_history.map((item) => (
+            <li key={`${item.date}-${item.commit}`} className="relative">
+              <span
+                className="w-2.5 h-2.5 rounded-full absolute -left-[22px] top-1.5"
+                style={{ backgroundColor: "var(--accent-primary)" }}
+              />
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
+                  {item.date}
+                </span>
+                <code className="text-[11px] px-1.5 py-0.5 rounded subtle-panel text-[var(--ink-muted)]">
+                  {item.commit}
+                </code>
+                <span className="font-semibold text-[var(--ink-primary)]">{item.title}</span>
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                {item.summary}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Benchmark comparison matrix */}
+      <section className="surface-card rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)]">
+          <h2 className="font-editorial text-xl font-semibold">
+            How HighDimMI Fits Alongside Existing Benchmarks
+          </h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs sm:text-sm text-left">
+            <thead className="border-b border-[var(--border-hairline)] text-[var(--ink-muted)] text-xs">
+              <tr>
+                <th className="py-3 px-4 font-medium">Benchmark</th>
+                <th className="py-3 px-4 font-medium">Main Focus</th>
+                <th className="py-3 px-4 font-medium">Typical Dimension</th>
+                <th className="py-3 px-4 font-medium">Web Leaderboard</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-hairline)]">
+              {data.literature.benchmark_comparison.map((b) => (
+                <tr key={b.name} className="hover:bg-[var(--bg-subtle)]/50">
+                  <td className="py-3.5 px-4 font-semibold">
+                    <a
+                      href={b.repo}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 hover:text-[var(--accent-primary)]"
+                    >
+                      {b.name}
+                      <ExternalLink className="w-3 h-3 opacity-60" />
+                    </a>
+                    <div className="text-[11px] font-normal text-[var(--ink-muted)] mt-0.5">
+                      {b.format}
+                    </div>
+                  </td>
+                  <td className="py-3.5 px-4 text-xs text-[var(--ink-secondary)] leading-relaxed">
+                    {b.focus}
+                  </td>
+                  <td className="py-3.5 px-4 font-mono-num text-xs whitespace-nowrap">
+                    {b.max_dim}
+                  </td>
+                  <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-medium ${
+                        b.live_leaderboard.startsWith("Yes")
+                          ? "verified-soft"
+                          : "subtle-panel text-[var(--ink-muted)]"
+                      }`}
+                    >
+                      {b.live_leaderboard}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Curated Literature List */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="font-editorial text-2xl font-semibold">Key Papers</h2>
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium border cursor-pointer ${
+                  category === cat
+                    ? "bg-[var(--ink-primary)] text-[var(--bg-canvas)] border-transparent"
+                    : "surface-card text-[var(--ink-secondary)] hover:border-[var(--ink-muted)]"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {filteredPapers.map((p) => (
+            <article
+              key={p.id}
+              className="surface-card rounded-xl p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 hover:border-[var(--accent-primary)]/50 transition-colors"
+            >
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-mono-num font-semibold text-[var(--accent-primary)]">
+                    {p.year}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full subtle-panel text-[11px] text-[var(--ink-secondary)]">
+                    {p.category}
+                  </span>
+                  <span className="text-[var(--ink-muted)]">{p.venue}</span>
+                </div>
+                <h3 className="font-semibold text-base leading-snug">
+                  <a
+                    href={p.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-[var(--accent-primary)] inline-flex items-center gap-1.5"
+                  >
+                    {p.title}
+                    <ExternalLink className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                  </a>
+                </h3>
+                <div className="text-xs text-[var(--ink-muted)]">{p.authors}</div>
+                <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed pt-1">
+                  {p.summary}
+                </p>
+                {p.methods_linked.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                    <span className="text-[11px] text-[var(--ink-muted)]">Tested here as:</span>
+                    {p.methods_linked.map((m) => (
+                      <code
+                        key={m}
+                        className="text-[11px] px-1.5 py-0.5 rounded subtle-panel text-[var(--ink-primary)]"
+                      >
+                        {m}
+                      </code>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Open Baselines */}
+      <section className="surface-card rounded-2xl p-6 sm:p-8 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="text-[var(--accent-verified)] text-xs font-semibold uppercase tracking-wide">
+              Open Baselines Wishlist
+            </div>
+            <h2 className="font-editorial text-2xl font-semibold">
+              Published Methods We Want to Add Next
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("submit")}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium text-white cursor-pointer shrink-0"
+            style={{ backgroundColor: "var(--accent-primary)" }}
+          >
+            <GitPullRequest className="w-3.5 h-3.5" />
+            Submit a Baseline
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {data.literature.wanted_baselines.map((w) => (
+            <div key={w.name} className="p-4 rounded-xl subtle-panel space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-semibold text-sm">{w.name}</h3>
+                <span className="font-mono-num text-[10px] px-2 py-0.5 rounded surface-card text-[var(--ink-muted)]">
+                  {w.family}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{w.reason}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

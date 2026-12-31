@@ -1,0 +1,238 @@
+{
+  "papers": [
+    {
+      "id": "shannon1948",
+      "year": 1948,
+      "authors": "Claude E. Shannon",
+      "title": "A Mathematical Theory of Communication",
+      "venue": "Bell System Technical Journal",
+      "category": "Foundations",
+      "url": "https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf",
+      "summary": "Defined entropy and mutual information as the standard measure of shared information between random variables.",
+      "methods_linked": ["gaussian", "shannon", "plugin"]
+    },
+    {
+      "id": "linfoot1957",
+      "year": 1957,
+      "authors": "E. H. Linfoot",
+      "title": "An Informational Measure of Correlation",
+      "venue": "Information and Control",
+      "category": "Foundations",
+      "url": "https://doi.org/10.1016/S0019-9958(57)90116-X",
+      "summary": "Proposed informational correlation rho_I = sqrt(1 - exp(-2 I(X;Y))). It maps continuous mutual information to [0, 1] and matches |rho| for Gaussian variables.",
+      "methods_linked": []
+    },
+    {
+      "id": "theil1970",
+      "year": 1970,
+      "authors": "Henri Theil",
+      "title": "On the Estimation of Relationships Involving Qualitative Variables",
+      "venue": "American Journal of Sociology",
+      "category": "Foundations",
+      "url": "https://doi.org/10.1086/224909",
+      "summary": "Defined the uncertainty coefficient (proficiency) U(Y|X) = I(X;Y) / H(Y) in [0, 1] for discrete targets.",
+      "methods_linked": ["shannon", "plugin"]
+    },
+    {
+      "id": "darbellay1999",
+      "year": 1999,
+      "authors": "Georges A. Darbellay & Igor Vajda",
+      "title": "Estimation of the Information by an Adaptive Partitioning of the Observation Space",
+      "venue": "IEEE Transactions on Information Theory",
+      "category": "Partition Models",
+      "url": "https://doi.org/10.1109/18.761290",
+      "summary": "Proved consistent MI estimation using adaptive disjoint partitions. This work directly motivates modern product-partition and partitioned-copula methods.",
+      "methods_linked": ["histogram", "product-partition", "partitioned-copula"]
+    },
+    {
+      "id": "ksg2004",
+      "year": 2004,
+      "authors": "Alexander Kraskov, Harald Stogbauer & Peter Grassberger",
+      "title": "Estimating Mutual Information",
+      "venue": "Physical Review E",
+      "category": "Nonparametric",
+      "url": "https://doi.org/10.1103/PhysRevE.69.066138",
+      "summary": "Introduced the KSG-1 k-nearest-neighbor estimator. It works well in low dimensions but loses power when many noise dimensions are added.",
+      "methods_linked": ["ksg"]
+    },
+    {
+      "id": "ince2017",
+      "year": 2017,
+      "authors": "Robin A. A. Ince et al.",
+      "title": "A Statistical Framework for Neuroimaging Data Analysis Based on Mutual Information Estimated via a Gaussian Copula",
+      "venue": "Human Brain Mapping",
+      "category": "Copula Models",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5324576/",
+      "summary": "Popularized Gaussian copula mutual information (GCMI) using rank normal scores. It stays invariant to monotone scaling of each variable.",
+      "methods_linked": ["copula", "ridge-copula"]
+    },
+    {
+      "id": "izbicki2017",
+      "year": 2017,
+      "authors": "Rafael Izbicki & Ann B. Lee",
+      "title": "Converting High-Dimensional Regression to High-Dimensional Conditional Density Estimation (FlexCode)",
+      "venue": "Electronic Journal of Statistics",
+      "category": "Conditional Density",
+      "url": "https://arxiv.org/abs/1704.08095",
+      "summary": "Estimates conditional scalar densities by regressing cosine-basis coefficients on many predictors. Held-out log-density gain gives a direct MI estimate.",
+      "methods_linked": ["flexcode"]
+    },
+    {
+      "id": "belghazi2018",
+      "year": 2018,
+      "authors": "Mohamed Ishmael Belghazi et al.",
+      "title": "Mutual Information Neural Estimation (MINE)",
+      "venue": "ICML 2018",
+      "category": "Neural Variational",
+      "url": "https://proceedings.mlr.press/v80/belghazi18a.html",
+      "summary": "Trains a neural network to maximize the Donsker-Varadhan lower bound on KL divergence. In high dimensions, small critics can overfit and produce negative held-out scores.",
+      "methods_linked": ["mine"]
+    },
+    {
+      "id": "mcallester2020",
+      "year": 2020,
+      "authors": "David McAllester & Karl Stratos",
+      "title": "Formal Limitations on the Measurement of Mutual Information",
+      "venue": "AISTATS 2020",
+      "category": "Theory",
+      "url": "https://proceedings.mlr.press/v108/mcallester20a.html",
+      "summary": "Proved that distribution-free high-confidence lower bounds on MI need sample sizes exponential in MI. This shows why clear model assumptions matter.",
+      "methods_linked": ["ridge-copula", "flexcode", "spline-flow"]
+    },
+    {
+      "id": "czyz2023",
+      "year": 2023,
+      "authors": "Pawel Czyz, Frederic Grabowski, Julia E. Vogt, Niko Beerenwinkel & Alexander Marx",
+      "title": "Beyond Normal: On the Evaluation of Mutual Information Estimators (BMI)",
+      "venue": "NeurIPS 2023",
+      "category": "Benchmarks",
+      "url": "https://papers.neurips.cc/paper_files/paper/2023/hash/36b80eae70ff629d667f210e13497edf-Abstract-Conference.html",
+      "summary": "Created the BMI Python benchmark with around 40 continuous tasks beyond Gaussians. HighDimMI complements BMI by testing wide vector-scalar settings up to 1,024 features.",
+      "methods_linked": []
+    },
+    {
+      "id": "butakov2024",
+      "year": 2024,
+      "authors": "Ivan Butakov, Alexander Tolmachev, Sofia Malanchuk, Anna Neopryatnaya & Alexey Frolov",
+      "title": "Mutual Information Estimation via Normalizing Flows",
+      "venue": "NeurIPS 2024",
+      "category": "Normalizing Flows",
+      "url": "https://proceedings.mlr.press/paper_files/paper/2024/hash/05a2d9ef0ae6f249737c1e4cce724a0c-Abstract-Conference.html",
+      "summary": "Maps data with invertible flows into simpler latent distributions where MI is easier to compute accurately.",
+      "methods_linked": ["spline-flow", "gaussian-flow", "joint-flow", "partitioned-flow"]
+    },
+    {
+      "id": "foresti2026",
+      "year": 2026,
+      "authors": "Alberto Foresti, Giulio Franzese, Pietro Michiardi, Ivan Butakov, Alexander Tolmachev & Alexey Frolov",
+      "title": "Towards Diverse and Comprehensive Benchmarks for Mutual Information Estimation (mutinfo)",
+      "venue": "arXiv 2026",
+      "category": "Benchmarks",
+      "url": "https://github.com/VanessB/mutinfo",
+      "summary": "Compares nonparametric, neural, and generative estimators on copula-first flow tasks and image couplings. Confirms that no single estimator wins on every distribution.",
+      "methods_linked": []
+    },
+    {
+      "id": "highdimmi2026",
+      "year": 2026,
+      "authors": "Jeremy Couthures",
+      "title": "HighDimMI: Wide Vector-Scalar Benchmarks and Analytical Fitted-Model Estimators",
+      "venue": "HighDimMI Benchmark",
+      "category": "Benchmarks",
+      "url": "https://github.com/CouthuresJeremy/HighDimMI",
+      "summary": "Adds wide vector-scalar stress tests (N = 20,000, d_x = 1,024), noise-invariance sweeps, SHA-256 dataset checks, and analytical partitioned-copula and flow estimators.",
+      "methods_linked": ["partitioned-copula", "partitioned-flow", "product-partition", "gaussian-flow", "joint-flow", "student-t"]
+    }
+  ],
+  "benchmark_history": [
+    {
+      "date": "2026-12-12",
+      "commit": "0e4051a",
+      "title": "Initial HighDimMI package & small synthetic checks",
+      "summary": "Started the HighDimMI module with discrete (categorical, ordinal) and continuous ordinal data types, plus KSG, Gaussian copula, and screened copula baselines."
+    },
+    {
+      "date": "2026-12-13",
+      "commit": "cb4a263",
+      "title": "Full-scale vector-scalar benchmark (N = 20,000, d_x = 1,024)",
+      "summary": "Added ridge copula, FlexCode, and conditional spline flow. Evaluated all 6 continuous baselines on matched 20,000 x 1,024 dense, sparse nonlinear, scale-only, and independent cases."
+    },
+    {
+      "date": "2026-12-13",
+      "commit": "3c2ec4a",
+      "title": "Non-Gaussian additive & fixed-width noise sweeps",
+      "summary": "Added Student-t, Clayton, and wrapped von Mises channels with exact MI. Tested both additive noise padding (16 to 1,024) and fixed-width sparsity (1,024 down to 1 informative feature)."
+    },
+    {
+      "date": "2026-12-13",
+      "commit": "33f4b67",
+      "title": "Fitted-model suite & 16-method comparison",
+      "summary": "Added 10 analytical, numerical, and neural estimators (Gaussian, Student-t, flows, histogram, product partition, partitioned copula/flow, GMM, MINE) and 5 harder test cases (shear, heavy tail, label mixture, local copulas, rare labels)."
+    },
+    {
+      "date": "2026-12-14",
+      "commit": "5c770b8",
+      "title": "Reproducibility manifest & signed relative error",
+      "summary": "Added canonical SHA-256 dataset fingerprints, reproducible figure generation, and validated signed relative error summaries across all suites."
+    },
+    {
+      "date": "2026-12-15",
+      "commit": "cacbcc3",
+      "title": "Complete 16-method noise reruns",
+      "summary": "Finished full-coverage 16-method runs across all 3 wide suites (1,408 verified evaluations, 88 per method), forming the public benchmark."
+    }
+  ],
+  "benchmark_comparison": [
+    {
+      "name": "BMI (Czyz et al., NeurIPS 2023)",
+      "repo": "https://github.com/cbg-ethz/bmi",
+      "focus": "About 40 continuous vector-vector tasks beyond Gaussians (half-cube, spiral, Student-t, sparse couplings).",
+      "max_dim": "Typically d <= 50",
+      "format": "Python package + Snakemake",
+      "live_leaderboard": "No"
+    },
+    {
+      "name": "mutinfo (Foresti et al., 2026)",
+      "repo": "https://github.com/VanessB/mutinfo",
+      "focus": "Copula-first flow benchmarks and image couplings (MNIST/CIFAR) across nonparametric, neural, and diffusion methods.",
+      "max_dim": "Moderate to image scale",
+      "format": "Python package + paper tables",
+      "live_leaderboard": "No"
+    },
+    {
+      "name": "HighDimMI (2026)",
+      "repo": "https://github.com/CouthuresJeremy/HighDimMI",
+      "focus": "Wide vector-scalar tasks (d_x = 1,024, N = 20,000), noise-invariance sweeps, null calibration, and analytical fitted models.",
+      "max_dim": "d_x = 1,024 (scalar Y)",
+      "format": "Python package + SHA-256 manifest + web leaderboard + GitHub PR checks",
+      "live_leaderboard": "Yes (Maintainer verified)"
+    }
+  ],
+  "wanted_baselines": [
+    {
+      "name": "InfoNCE / CPC & NWJ (Poole et al., 2019)",
+      "family": "Neural Variational",
+      "reason": "Test if lower-variance neural bounds beat the archived MINE baseline at d_x = 1,024 without large negative null bias."
+    },
+    {
+      "name": "MINDE / InfoBridge (Diffusion & Bridge Matching)",
+      "family": "Generative / Score-Based",
+      "reason": "Measure how score-based MI estimators handle wide tabular noise and compare their runtime cost."
+    },
+    {
+      "name": "Latent MI Approximation (LMI)",
+      "family": "Representation / Latent",
+      "reason": "Targets low-dimensional signals hidden inside more than 1,000 observed features."
+    },
+    {
+      "name": "PECC-MI (Projection-Error-Corrected Copula MI)",
+      "family": "Analytical Fitted Model",
+      "reason": "Ongoing HighDimMI research method that corrects projection noise. Ready to test on exact matched hashes."
+    },
+    {
+      "name": "BMI Cross-Evaluation Track",
+      "family": "External Benchmark",
+      "reason": "Run HighDimMI estimators on BMI tasks to check performance outside wide vector-scalar data."
+    }
+  ]
+}

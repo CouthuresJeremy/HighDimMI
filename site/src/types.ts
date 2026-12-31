@@ -1,0 +1,204 @@
+export type UnitMode = "nats" | "bits" | "linfoot";
+export type SuiteTab = "overall" | "fitted-models" | "additive-noise" | "fixed-width" | "frontier";
+export type AggregationMode = "equal-suite" | "geom-mean" | "max-suite";
+export type PageId = "leaderboard" | "explore" | "problem" | "literature" | "submit" | "about";
+
+export interface LeaderboardEntry {
+  rank: number;
+  method: string;
+  name: string;
+  year: number;
+  family: string;
+  origin: string;
+  author: string;
+  author_handle: string;
+  supported_shapes: string;
+  rank_invariant: boolean;
+  verification_status: string;
+  verified_by: string;
+  version: string;
+  overall_equal_suite_rmse_nats: number;
+  overall_geom_mean_rmse_nats: number;
+  overall_max_suite_rmse_nats: number;
+  overall_equal_suite_mae_nats: number;
+  overall_null_rmse_nats: number;
+  positive_bias_nats: number;
+  models_rmse_nats: number;
+  additive_rmse_nats: number;
+  fixed_rmse_nats: number;
+  models_null_rmse_nats: number;
+  additive_null_rmse_nats: number;
+  fixed_null_rmse_nats: number;
+  models_null_bias_nats: number;
+  additive_null_bias_nats: number;
+  fixed_null_bias_nats: number;
+  coverage_count: number;
+  coverage_expected: number;
+  wall_time_s: number | null;
+  peak_rss_mb: number | null;
+  summary: string;
+  assumptions: string;
+  strengths: string;
+  limitations: string;
+  paper_id: string;
+  code_path: string;
+}
+
+export interface FittedCell {
+  true_mi_nats: number;
+  true_linfoot_rho: number;
+  mean_mi_nats: number;
+  mean_linfoot_rho: number;
+  bias_nats: number;
+  rmse_nats: number;
+  mae_nats: number;
+  sd_nats: number;
+  signed_rel_error_pct: number | null;
+  replicates: number[];
+}
+
+export interface FrontierEntry {
+  case: string;
+  case_name: string;
+  true_mi_nats: number;
+  true_linfoot_rho: number;
+  winner_method: string;
+  winner_name: string;
+  winner_family: string;
+  mean_mi_nats: number;
+  rmse_nats: number;
+  bias_nats: number;
+  signed_rel_error_pct: number | null;
+  challenge: string;
+}
+
+export interface NoisePoint {
+  x_features: number;
+  informative_features: number;
+  noise_fraction: number;
+  true_mi_nats: number;
+  mean_mi_nats: number;
+  bias_nats: number;
+  rmse_nats: number;
+  signed_rel_error_pct: number | null;
+  replicates: number[];
+}
+
+export interface PaperEntry {
+  id: string;
+  year: number;
+  authors: string;
+  title: string;
+  venue: string;
+  category: string;
+  url: string;
+  summary: string;
+  methods_linked: string[];
+}
+
+export interface BenchmarkCaseMeta {
+  id: string;
+  name: string;
+  true_mi_nats: number;
+  formula_latex: string;
+  challenge: string;
+}
+
+export interface NoiseChannelMeta {
+  id: string;
+  name: string;
+  true_mi_nats: number;
+  params: string;
+  formula_latex: string;
+}
+
+export interface HistoricalPoint {
+  year: number;
+  method: string;
+  name: string;
+  author: string;
+  family: string;
+  origin: string;
+  overall_rmse_nats: number;
+  models_rmse_nats: number;
+  additive_rmse_nats: number;
+  fixed_rmse_nats: number;
+  null_rmse_nats: number;
+  is_record: boolean;
+  frontier_rmse_nats: number;
+}
+
+export interface BenchmarkHistoryItem {
+  date: string;
+  commit: string;
+  title: string;
+  summary: string;
+}
+
+export interface BenchmarkPayload {
+  meta: {
+    benchmark_version: string;
+    protocol_status: string;
+    snapshot_date: string;
+    maintainer: string;
+    total_evaluations: number;
+    method_count: number;
+    suite_count: number;
+    replicates_per_condition: number;
+    coverage_expected: number;
+    manifest: {
+      total_datasets: number;
+      by_suite: Record<string, number>;
+      models_rep0_hashes: Array<{
+        case: string;
+        seed: number;
+        n_samples: number;
+        x_features: number;
+        sha256: string;
+      }>;
+    };
+  };
+  leaderboard: LeaderboardEntry[];
+  historical_points: HistoricalPoint[];
+  case_order: string[];
+  fitted_matrix: Record<string, Record<string, FittedCell>>;
+  per_case_frontier: FrontierEntry[];
+  additive_curves: Record<string, Record<string, NoisePoint[]>>;
+  fixed_curves: Record<string, Record<string, NoisePoint[]>>;
+  benchmarks: {
+    suites: Array<{
+      id: string;
+      name: string;
+      short_name: string;
+      seed: number;
+      n_samples: number;
+      x_features?: number;
+      x_features_list?: number[];
+      informative_features?: number;
+      informative_list?: number[];
+      y_features: number;
+      replicates: number;
+      conditions: number;
+      description: string;
+    }>;
+    fitted_model_cases: BenchmarkCaseMeta[];
+    noise_channels: NoiseChannelMeta[];
+  };
+  literature: {
+    papers: PaperEntry[];
+    benchmark_history: BenchmarkHistoryItem[];
+    benchmark_comparison: Array<{
+      name: string;
+      repo: string;
+      focus: string;
+      max_dim: string;
+      format: string;
+      live_leaderboard: string;
+    }>;
+    wanted_baselines: Array<{
+      name: string;
+      family: string;
+      reason: string;
+    }>;
+  };
+}
