@@ -23,7 +23,7 @@ function buildDatasetJsonLd() {
     "@type": "Dataset",
     name: "HighDimMI Benchmark Results",
     description:
-      "Reproducible high-dimensional mutual information estimation benchmark comparing 16 continuous estimators across 3 wide vector-scalar suites (d_x up to 1,024, N = 20,000, 1,408 evaluations).",
+      "Reproducible high-dimensional mutual information estimation benchmark comparing 16 continuous estimators across 4 wide vector-scalar suites (d_x up to 1,024, N = 20,000, 1,696 evaluations).",
     url: SITE_CANONICAL,
     sameAs: "https://github.com/CouthuresJeremy/HighDimMI",
     license: "https://opensource.org/licenses/MIT",

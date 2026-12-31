@@ -173,15 +173,16 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
 
         <div className="subtle-panel rounded-xl p-5 space-y-3">
           <div className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-primary)]">
-            Main Score: Equal-Suite Pooled RMSE (nats)
+            Main Score: Equal-Suite Pooled RMSE across 4 Suites (nats)
           </div>
           <MathTex
             block
-            latex="\mathrm{Score}_m = \sqrt{\frac{\mathrm{MSE}_{\mathrm{models},\,m} + \mathrm{MSE}_{\mathrm{additive},\,m} + \mathrm{MSE}_{\mathrm{fixed},\,m}}{3}}"
+            latex="\mathrm{Score}_m = \sqrt{\frac{\mathrm{MSE}_{\mathrm{models},\,m} + \mathrm{MSE}_{\mathrm{multi},\,m} + \mathrm{MSE}_{\mathrm{additive},\,m} + \mathrm{MSE}_{\mathrm{fixed},\,m}}{4}}"
           />
           <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            All three suites (diverse models, additive noise, and fixed-width sparsity) get equal
-            one-third weight. The score stays in nats and penalizes large failures on any suite.
+            All four suites (fitted models, hard and multi-index regimes, additive noise, and
+            fixed-width sparsity) get equal one-quarter weight. The score stays in nats and
+            penalizes large failures on any suite.
           </p>
         </div>
 
@@ -214,7 +215,7 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
             <p className="leading-relaxed">
               Held-out estimators can return negative values. We keep the exact signed numbers
               rather than clipping at zero. Ranked methods must run all{" "}
-              <span className="font-mono-num">88/88</span> matched datasets.
+              <span className="font-mono-num">106/106</span> matched datasets.
             </p>
           </div>
         </div>
@@ -224,7 +225,7 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="font-editorial text-2xl font-semibold">
-            4. The Three Suites and Ground-Truth Formulas
+            4. The Four Suites and Ground-Truth Formulas
           </h2>
           <p className="text-sm text-[var(--ink-secondary)]">
             Every estimator receives the exact same seeded arrays, checked with SHA-256 dataset
@@ -232,7 +233,7 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {data.benchmarks.suites.map((s) => (
             <div key={s.id} className="surface-card rounded-xl p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -269,6 +270,53 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
                 <div className="lg:col-span-3">
                   <div className="font-semibold text-sm">{c.name}</div>
                   <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">{c.id}</div>
+                </div>
+                <div className="lg:col-span-5 text-xs overflow-x-auto">
+                  <MathTex latex={c.formula_latex} />
+                  <p className="text-[var(--ink-secondary)] mt-1 leading-relaxed">{c.challenge}</p>
+                </div>
+                <div className="lg:col-span-4 lg:text-right font-mono-num text-xs space-y-0.5">
+                  <div className="font-semibold text-[var(--ink-primary)]">
+                    Truth: {formatNum(convertMiValue(c.true_mi_nats, unit), 6)} {uLabel}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">
+                    <MathTex latex="\rho_I" /> = {formatNum(linfootRho(c.true_mi_nats), 4)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 9 Hard & Multi-Index Cases Table */}
+        <div className="surface-card rounded-2xl overflow-hidden">
+          <div className="px-5 py-3.5 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide">
+              Nine Hard &amp; Multi-Index Cases (
+              <MathTex latex="N = 20{,}000,\; d_x = 1{,}024,\; d_y = 1" />)
+            </span>
+            <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+              Includes Best 1-D Projection Ceiling on Multi-Index Cases
+            </span>
+          </div>
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {data.benchmarks.multi_index_cases.map((c) => (
+              <div
+                key={c.id}
+                className="p-4 sm:px-5 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
+              >
+                <div className="lg:col-span-3 space-y-1">
+                  <div className="font-semibold text-sm">{c.name}</div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                      {c.id}
+                    </span>
+                    {c.best_1d_pct !== undefined && (
+                      <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-400">
+                        1-D ceiling ~{c.best_1d_pct}%
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="lg:col-span-5 text-xs overflow-x-auto">
                   <MathTex latex={c.formula_latex} />

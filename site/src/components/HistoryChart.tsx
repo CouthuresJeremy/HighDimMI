@@ -10,7 +10,7 @@ interface HistoryChartProps {
   onSelectMethod?: (methodId: string) => void;
 }
 
-type HistoryMetric = "overall" | "models" | "additive" | "fixed";
+type HistoryMetric = "overall" | "models" | "multi-index" | "additive" | "fixed";
 
 interface ViewBoxBounds {
   xMin: number;
@@ -40,6 +40,7 @@ export function HistoryChart({
 
   const getScore = (pt: HistoricalPoint): number => {
     if (metric === "models") return pt.models_rmse_nats;
+    if (metric === "multi-index") return pt.multi_index_rmse_nats;
     if (metric === "additive") return pt.additive_rmse_nats;
     if (metric === "fixed") return pt.fixed_rmse_nats;
     return pt.overall_rmse_nats;
@@ -273,6 +274,7 @@ export function HistoryChart({
               [
                 { id: "overall", label: "Overall" },
                 { id: "models", label: "Models" },
+                { id: "multi-index", label: "Multi-Idx" },
                 { id: "additive", label: "Additive" },
                 { id: "fixed", label: "Fixed Width" },
               ] as Array<{ id: HistoryMetric; label: string }>

@@ -1,5 +1,11 @@
 export type UnitMode = "nats" | "bits" | "linfoot";
-export type SuiteTab = "overall" | "fitted-models" | "additive-noise" | "fixed-width" | "frontier";
+export type SuiteTab =
+  | "overall"
+  | "fitted-models"
+  | "multi-index"
+  | "additive-noise"
+  | "fixed-width"
+  | "frontier";
 export type AggregationMode = "equal-suite" | "geom-mean" | "max-suite";
 export type PageId =
   | "leaderboard"
@@ -33,12 +39,15 @@ export interface LeaderboardEntry {
   models_rmse_nats: number;
   additive_rmse_nats: number;
   fixed_rmse_nats: number;
+  multi_index_rmse_nats: number;
   models_null_rmse_nats: number;
   additive_null_rmse_nats: number;
   fixed_null_rmse_nats: number;
+  multi_index_null_rmse_nats: number;
   models_null_bias_nats: number;
   additive_null_bias_nats: number;
   fixed_null_bias_nats: number;
+  multi_index_null_bias_nats: number;
   coverage_count: number;
   coverage_expected: number;
   wall_time_s: number | null;
@@ -107,6 +116,7 @@ export interface BenchmarkCaseMeta {
   id: string;
   name: string;
   true_mi_nats: number;
+  best_1d_pct?: number;
   formula_latex: string;
   challenge: string;
 }
@@ -142,6 +152,7 @@ export interface HistoricalPoint {
   models_rmse_nats: number;
   additive_rmse_nats: number;
   fixed_rmse_nats: number;
+  multi_index_rmse_nats: number;
   null_rmse_nats: number;
   is_record: boolean;
   frontier_rmse_nats: number;
@@ -182,6 +193,8 @@ export interface BenchmarkPayload {
   case_order: string[];
   fitted_matrix: Record<string, Record<string, FittedCell>>;
   per_case_frontier: FrontierEntry[];
+  multi_index_matrix: Record<string, Record<string, FittedCell>>;
+  multi_index_frontier: FrontierEntry[];
   additive_curves: Record<string, Record<string, NoisePoint[]>>;
   fixed_curves: Record<string, Record<string, NoisePoint[]>>;
   benchmarks: {
@@ -201,6 +214,7 @@ export interface BenchmarkPayload {
       description: string;
     }>;
     fitted_model_cases: BenchmarkCaseMeta[];
+    multi_index_cases: BenchmarkCaseMeta[];
     noise_channels: NoiseChannelMeta[];
   };
   challenges: ChallengeMeta[];

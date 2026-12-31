@@ -41,6 +41,14 @@ const SHORT_CASE_LABELS: Record<string, string> = {
   "label-mixture": "Label Mix",
   "local-copulas": "Local Cop.",
   "rare-labels": "Rare Labels",
+  "parity-2": "Parity-2",
+  "parity-3": "Parity-3",
+  "gated-4": "Gated-4",
+  "fold-tree-4": "Fold-Tree",
+  "digits-4": "Digits-4",
+  "radial-8": "Radial-8",
+  "correlated-anisotropic": "Aniso.",
+  "high-mi-channel": "High-MI 3",
 };
 
 function lerp(a: number, b: number, t: number): number {
@@ -104,6 +112,7 @@ function heatColor(
 
 export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPageProps) {
   const [tab, setTab] = useState<ExplorerTab>("heatmap");
+  const [matrixSuite, setMatrixSuite] = useState<"fitted" | "multi">("fitted");
   const [noiseSuite, setNoiseSuite] = useState<"additive" | "fixed">("additive");
   const [channelId, setChannelId] = useState<string>("clayton");
   const [activeMethods, setActiveMethods] = useState<string[]>(DEFAULT_NOISE_METHODS);
@@ -180,11 +189,17 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
     return { min: minV - pad * 0.4, max: maxV + pad };
   }, [noiseSeries, activeChannel, unit]);
 
+  const activeCases =
+    matrixSuite === "fitted"
+      ? data.benchmarks.fitted_model_cases
+      : data.benchmarks.multi_index_cases;
+  const activeMatrix = matrixSuite === "fitted" ? data.fitted_matrix : data.multi_index_matrix;
+
   const hoveredInfo = hoverCell
     ? {
         methodObj: data.leaderboard.find((m) => m.method === hoverCell.method),
-        caseObj: data.benchmarks.fitted_model_cases.find((c) => c.id === hoverCell.caseId),
-        cell: data.fitted_matrix[hoverCell.method]?.[hoverCell.caseId],
+        caseObj: activeCases.find((c) => c.id === hoverCell.caseId),
+        cell: activeMatrix[hoverCell.method]?.[hoverCell.caseId],
       }
     : null;
 
@@ -250,12 +265,44 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
         <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="font-editorial text-xl font-semibold">
-                Signed Relative Error Heatmap (16 Methods × 9 Cases)
-              </h2>
-              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="font-editorial text-xl font-semibold">
+                  Signed Relative Error Heatmap (16 Methods × 9 Cases)
+                </h2>
+                <div className="flex p-0.5 rounded-lg subtle-panel text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMatrixSuite("fitted");
+                      setHoverCell(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-medium cursor-pointer ${
+                      matrixSuite === "fitted"
+                        ? "surface-card text-[var(--ink-primary)] shadow-xs"
+                        : "text-[var(--ink-muted)]"
+                    }`}
+                  >
+                    Fitted Models (9)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMatrixSuite("multi");
+                      setHoverCell(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-md font-medium cursor-pointer ${
+                      matrixSuite === "multi"
+                        ? "surface-card text-[var(--ink-primary)] shadow-xs"
+                        : "text-[var(--ink-muted)]"
+                    }`}
+                  >
+                    Hard &amp; Multi-Index (9)
+                  </button>
+                </div>
+              </div>
+              <p className="text-xs text-[var(--ink-muted)] mt-1">
                 Positive-MI columns show signed relative bias{" "}
-                <MathTex latex="100 \times (\hat{I} - I) / I" />. The <strong>Independent</strong>{" "}
+                <MathTex latex="100 \times (\hat{I} - I) / I" />. The <strong>Indep.</strong>{" "}
                 column shows signed null bias in <span className="font-mono-num">{eLabel}</span>.
                 Click any row for full diagnostics.
               </p>
@@ -325,7 +372,7 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                   <th className="text-left py-1.5 px-1.5 text-[var(--ink-muted)] font-medium w-[158px]">
                     Estimator
                   </th>
-                  {data.benchmarks.fitted_model_cases.map((c) => (
+                  {activeCases.map((c) => (
                     <th
                       key={c.id}
                       title={`${c.name} (True MI: ${formatNum(convertMiValue(c.true_mi_nats, unit), 4)} ${uLabel})`}
@@ -356,8 +403,8 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                         <span className="font-medium truncate">{m.name}</span>
                       </button>
                     </td>
-                    {data.benchmarks.fitted_model_cases.map((c) => {
-                      const cell = data.fitted_matrix[m.method]?.[c.id];
+                    {activeCases.map((c) => {
+                      const cell = activeMatrix[m.method]?.[c.id];
                       if (!cell) return <td key={c.id} />;
                       const { bg, fg } = heatColor(cell.signed_rel_error_pct, cell.bias_nats, dark);
                       const label =
@@ -767,14 +814,40 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
 
           {/* Case-by-case bar comparison */}
           <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
-            <h3 className="font-editorial text-xl font-semibold">
-              Fitted-Model Mean Estimates vs. Population Truth ({uLabel})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-editorial text-xl font-semibold">
+                Mean Estimates vs. Population Truth ({uLabel})
+              </h3>
+              <div className="flex p-0.5 rounded-lg subtle-panel text-xs">
+                <button
+                  type="button"
+                  onClick={() => setMatrixSuite("fitted")}
+                  className={`px-2.5 py-1 rounded-md font-medium cursor-pointer ${
+                    matrixSuite === "fitted"
+                      ? "surface-card text-[var(--ink-primary)]"
+                      : "text-[var(--ink-muted)]"
+                  }`}
+                >
+                  Fitted Models
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMatrixSuite("multi")}
+                  className={`px-2.5 py-1 rounded-md font-medium cursor-pointer ${
+                    matrixSuite === "multi"
+                      ? "surface-card text-[var(--ink-primary)]"
+                      : "text-[var(--ink-muted)]"
+                  }`}
+                >
+                  Hard &amp; Multi-Index
+                </button>
+              </div>
+            </div>
             <div className="space-y-4">
-              {data.benchmarks.fitted_model_cases.map((c) => {
+              {activeCases.map((c) => {
                 const truthDisp = convertMiValue(c.true_mi_nats, unit);
                 const estValues = compareMethods.map((mId) => {
-                  const cell = data.fitted_matrix[mId]?.[c.id];
+                  const cell = activeMatrix[mId]?.[c.id];
                   return cell ? convertMiValue(cell.mean_mi_nats, unit) : 0;
                 });
                 const hasNeg = estValues.some((v) => v < 0);
@@ -800,7 +873,7 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                     </div>
                     <div className="space-y-1">
                       {compareMethods.map((mId, idx) => {
-                        const cell = data.fitted_matrix[mId]?.[c.id];
+                        const cell = activeMatrix[mId]?.[c.id];
                         const mName = data.leaderboard.find((r) => r.method === mId)?.name ?? mId;
                         if (!cell) return null;
                         const estDisp = convertMiValue(cell.mean_mi_nats, unit);

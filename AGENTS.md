@@ -13,7 +13,7 @@ HighDimMI is a maintainer-verified scientific benchmark for high-dimensional mut
    Never inspect filenames, case names, informative feature indices, generator parameters, or true MI.
 2. **No Benchmark Gaming:** Do not hard-code detectors for specific synthetic generators in `src/highdimmi/model_benchmarks.py` or `noise_benchmarks.py`. Methods must be general-purpose statistical/ML estimators.
 3. **Preserve Signed Estimates:** Do not clip negative finite-sample estimates to `0.0` unless the underlying mathematical model strictly enforces nonnegativity (e.g., exact analytical MI of a fitted joint distribution $Q$). Null bias diagnostics rely on signed values.
-4. **Full Coverage:** Leaderboard entries must cover all 88 dataset-replicate pairs across the 3 wide suites (`fitted-models`, `additive-noise`, `fixed-width`).
+4. **Full Coverage:** Leaderboard entries must cover all 106 dataset-replicate pairs across the 4 wide suites (`fitted-models`, `multi-index`, `additive-noise`, `fixed-width`).
 
 ## 2. Where the Current Frontier Has Room to Beat
 

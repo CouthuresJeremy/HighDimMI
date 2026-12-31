@@ -52,6 +52,7 @@ export function getPrimaryScoreNats(
   aggregation: AggregationMode
 ): number {
   if (suite === "fitted-models") return entry.models_rmse_nats;
+  if (suite === "multi-index") return entry.multi_index_rmse_nats;
   if (suite === "additive-noise") return entry.additive_rmse_nats;
   if (suite === "fixed-width") return entry.fixed_rmse_nats;
   if (aggregation === "geom-mean") return entry.overall_geom_mean_rmse_nats;
@@ -61,6 +62,7 @@ export function getPrimaryScoreNats(
 
 export function getNullRmseForSuite(entry: LeaderboardEntry, suite: SuiteTab): number {
   if (suite === "fitted-models") return entry.models_null_rmse_nats;
+  if (suite === "multi-index") return entry.multi_index_null_rmse_nats;
   if (suite === "additive-noise") return entry.additive_null_rmse_nats;
   if (suite === "fixed-width") return entry.fixed_null_rmse_nats;
   return entry.overall_null_rmse_nats;

@@ -42,7 +42,7 @@ interface LeaderboardPageProps {
   onNavigate: (page: PageId, methodId?: string) => void;
 }
 
-type SortKey = "primary" | "models" | "additive" | "fixed" | "null" | "mae";
+type SortKey = "primary" | "models" | "multi" | "additive" | "fixed" | "null" | "mae";
 
 export function LeaderboardPage({
   data,
@@ -53,6 +53,7 @@ export function LeaderboardPage({
   const [suiteTab, setSuiteTab] = useState<SuiteTab>("overall");
   const [aggregation, setAggregation] = useState<AggregationMode>("equal-suite");
   const [familyFilter, setFamilyFilter] = useState<string>("All");
+  const [calibratedOnly, setCalibratedOnly] = useState<boolean>(false);
   const [sortKey, setSortKey] = useState<SortKey>("primary");
   const [sortAsc, setSortAsc] = useState<boolean>(true);
   const [selectedMethod, setSelectedMethod] = useState<LeaderboardEntry | null>(null);
@@ -76,15 +77,20 @@ export function LeaderboardPage({
   }, [data.leaderboard, suiteTab, aggregation]);
 
   const sortedRows = useMemo(() => {
-    const filtered =
+    let filtered =
       familyFilter === "All"
         ? data.leaderboard
         : data.leaderboard.filter((m) => m.family === familyFilter);
+    if (calibratedOnly) {
+      filtered = filtered.filter((m) => getNullRmseForSuite(m, suiteTab) < 0.05);
+    }
 
     const getVal = (m: LeaderboardEntry): number => {
       switch (sortKey) {
         case "models":
           return m.models_rmse_nats;
+        case "multi":
+          return m.multi_index_rmse_nats;
         case "additive":
           return m.additive_rmse_nats;
         case "fixed":
@@ -102,7 +108,7 @@ export function LeaderboardPage({
       const diff = getVal(a) - getVal(b);
       return sortAsc ? diff : -diff;
     });
-  }, [data.leaderboard, familyFilter, sortKey, sortAsc, suiteTab, aggregation]);
+  }, [data.leaderboard, familyFilter, calibratedOnly, sortKey, sortAsc, suiteTab, aggregation]);
 
   const maxBarScore = useMemo(() => {
     return Math.max(
@@ -130,15 +136,17 @@ export function LeaderboardPage({
   const primaryHeaderLabel =
     suiteTab === "fitted-models"
       ? "Models RMSE"
-      : suiteTab === "additive-noise"
-        ? "Additive RMSE"
-        : suiteTab === "fixed-width"
-          ? "Fixed-Width RMSE"
-          : aggregation === "geom-mean"
-            ? "Geom. Mean RMSE"
-            : aggregation === "max-suite"
-              ? "Worst-Suite RMSE"
-              : "Equal-Suite RMSE";
+      : suiteTab === "multi-index"
+        ? "Multi-Idx RMSE"
+        : suiteTab === "additive-noise"
+          ? "Additive RMSE"
+          : suiteTab === "fixed-width"
+            ? "Fixed-Width RMSE"
+            : aggregation === "geom-mean"
+              ? "Geom. Mean RMSE"
+              : aggregation === "max-suite"
+                ? "Worst-Suite RMSE"
+                : "Equal-Suite RMSE";
 
   return (
     <div className="space-y-8">
@@ -259,6 +267,7 @@ export function LeaderboardPage({
               [
                 { id: "overall", label: "Overall" },
                 { id: "fitted-models", label: "Fitted Models (9)" },
+                { id: "multi-index", label: "Hard & Multi-Index (9)" },
                 { id: "additive-noise", label: "Additive Noise" },
                 { id: "fixed-width", label: "Fixed Width" },
                 { id: "frontier", label: "Per-Case Frontier" },
@@ -352,86 +361,166 @@ export function LeaderboardPage({
           </div>
         )}
 
-        {/* Family filter pills */}
+        {/* Family filter pills + Null-Calibrated Only toggle */}
         {suiteTab !== "frontier" && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {families.map((fam) => {
-              const active = familyFilter === fam;
-              return (
-                <button
-                  key={fam}
-                  type="button"
-                  onClick={() => setFamilyFilter(fam)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
-                    active
-                      ? "bg-[var(--ink-primary)] text-[var(--bg-canvas)] border-transparent"
-                      : "surface-card text-[var(--ink-secondary)] hover:border-[var(--ink-muted)]"
-                  }`}
-                >
-                  {fam}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {families.map((fam) => {
+                const active = familyFilter === fam;
+                return (
+                  <button
+                    key={fam}
+                    type="button"
+                    onClick={() => setFamilyFilter(fam)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer border ${
+                      active
+                        ? "bg-[var(--ink-primary)] text-[var(--bg-canvas)] border-transparent"
+                        : "surface-card text-[var(--ink-secondary)] hover:border-[var(--ink-muted)]"
+                    }`}
+                  >
+                    {fam}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setCalibratedOnly((v) => !v)}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                calibratedOnly
+                  ? "verified-soft border-emerald-500/40"
+                  : "surface-card text-[var(--ink-secondary)] hover:border-[var(--accent-verified)]"
+              }`}
+              title="Hide methods whose Null RMSE on independent data is >= 0.05 nats (e.g. Cartesian Histogram, unregularized MINE)"
+            >
+              {calibratedOnly ? "Showing Null-Calibrated (< 0.05)" : "Filter: Null-Calibrated (< 0.05)"}
+            </button>
           </div>
         )}
 
         {/* Main Content: Table OR Per-Case Frontier */}
         {suiteTab === "frontier" ? (
-          <div className="space-y-4">
-            <p className="text-sm text-[var(--ink-secondary)]">
-              Lowest RMSE estimator on each of the nine wide fitted-model challenges (
-              <MathTex latex="N = 20{,}000,\; d_x = 1{,}024" />). Click any card to inspect the
-              winning method.
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {data.per_case_frontier.map((item) => {
-                const winnerObj = data.leaderboard.find((m) => m.method === item.winner_method);
-                return (
-                  <button
-                    key={item.case}
-                    type="button"
-                    onClick={() => winnerObj && setSelectedMethod(winnerObj)}
-                    className="surface-card rounded-xl p-5 text-left hover:border-[var(--accent-primary)] transition-all flex flex-col justify-between gap-4 cursor-pointer group"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono-num text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-                          {item.case}
-                        </span>
-                        <span className="font-mono-num text-xs px-2 py-0.5 rounded subtle-panel">
-                          Truth: {formatNum(convertMiValue(item.true_mi_nats, unit), 4)} {uLabel}
-                        </span>
+          <div className="space-y-8">
+            <div className="space-y-3">
+              <h2 className="font-editorial text-2xl font-semibold">
+                Fitted-Model Suite Frontier (9 Cases)
+              </h2>
+              <p className="text-sm text-[var(--ink-secondary)]">
+                Lowest RMSE estimator on each wide fitted-model challenge (
+                <MathTex latex="N = 20{,}000,\; d_x = 1{,}024" />). Click any card to inspect the
+                winning method.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {data.per_case_frontier.map((item) => {
+                  const winnerObj = data.leaderboard.find((m) => m.method === item.winner_method);
+                  return (
+                    <button
+                      key={item.case}
+                      type="button"
+                      onClick={() => winnerObj && setSelectedMethod(winnerObj)}
+                      className="surface-card rounded-xl p-5 text-left hover:border-[var(--accent-primary)] transition-all flex flex-col justify-between gap-4 cursor-pointer group"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono-num text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                            {item.case}
+                          </span>
+                          <span className="font-mono-num text-xs px-2 py-0.5 rounded subtle-panel">
+                            Truth: {formatNum(convertMiValue(item.true_mi_nats, unit), 4)} {uLabel}
+                          </span>
+                        </div>
+                        <h3 className="font-editorial text-xl font-semibold group-hover:text-[var(--accent-primary)] transition-colors">
+                          {item.case_name}
+                        </h3>
+                        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                          {item.challenge}
+                        </p>
                       </div>
-                      <h3 className="font-editorial text-xl font-semibold group-hover:text-[var(--accent-primary)] transition-colors">
-                        {item.case_name}
-                      </h3>
-                      <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                        {item.challenge}
-                      </p>
-                    </div>
 
-                    <div className="pt-3 border-t border-[var(--border-hairline)] flex items-end justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent-verified)] font-medium">
-                          <Award className="w-3.5 h-3.5" />
-                          Current Leader
+                      <div className="pt-3 border-t border-[var(--border-hairline)] flex items-end justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent-verified)] font-medium">
+                            <Award className="w-3.5 h-3.5" />
+                            Current Leader
+                          </div>
+                          <div className="font-semibold text-sm mt-0.5">{item.winner_name}</div>
+                          <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                            Est: {formatNum(convertMiValue(item.mean_mi_nats, unit), 4)} {uLabel}
+                          </div>
                         </div>
-                        <div className="font-semibold text-sm mt-0.5">{item.winner_name}</div>
-                        <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">
-                          Est: {formatNum(convertMiValue(item.mean_mi_nats, unit), 4)} {uLabel}
+                        <div className="text-right">
+                          <div className="text-[10px] text-[var(--ink-muted)] uppercase">RMSE</div>
+                          <div className="font-mono-num text-base font-semibold text-[var(--accent-primary)]">
+                            {formatNum(convertErrorScale(item.rmse_nats, unit), 4)}
+                          </div>
+                          <div className="text-[10px] text-[var(--ink-muted)]">{eLabel}</div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <div className="text-[10px] text-[var(--ink-muted)] uppercase">RMSE</div>
-                        <div className="font-mono-num text-base font-semibold text-[var(--accent-primary)]">
-                          {formatNum(convertErrorScale(item.rmse_nats, unit), 4)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="font-editorial text-2xl font-semibold">
+                Hard &amp; Multi-Index Frontier (9 Cases, Null-Calibrated Leaders)
+              </h2>
+              <p className="text-sm text-[var(--ink-secondary)]">
+                Best null-calibrated estimator (<MathTex latex="\text{Null RMSE} < 0.05" />) on each
+                multi-index, correlated-anisotropic, and high-MI challenge.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {data.multi_index_frontier.map((item) => {
+                  const winnerObj = data.leaderboard.find((m) => m.method === item.winner_method);
+                  return (
+                    <button
+                      key={`mi-${item.case}`}
+                      type="button"
+                      onClick={() => winnerObj && setSelectedMethod(winnerObj)}
+                      className="surface-card rounded-xl p-5 text-left hover:border-[var(--accent-primary)] transition-all flex flex-col justify-between gap-4 cursor-pointer group"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono-num text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                            {item.case}
+                          </span>
+                          <span className="font-mono-num text-xs px-2 py-0.5 rounded subtle-panel">
+                            Truth: {formatNum(convertMiValue(item.true_mi_nats, unit), 4)} {uLabel}
+                          </span>
                         </div>
-                        <div className="text-[10px] text-[var(--ink-muted)]">{eLabel}</div>
+                        <h3 className="font-editorial text-xl font-semibold group-hover:text-[var(--accent-primary)] transition-colors">
+                          {item.case_name}
+                        </h3>
+                        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                          {item.challenge}
+                        </p>
                       </div>
-                    </div>
-                  </button>
-                );
-              })}
+
+                      <div className="pt-3 border-t border-[var(--border-hairline)] flex items-end justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent-verified)] font-medium">
+                            <Award className="w-3.5 h-3.5" />
+                            Best Calibrated
+                          </div>
+                          <div className="font-semibold text-sm mt-0.5">{item.winner_name}</div>
+                          <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                            Est: {formatNum(convertMiValue(item.mean_mi_nats, unit), 4)} {uLabel}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[10px] text-[var(--ink-muted)] uppercase">RMSE</div>
+                          <div className="font-mono-num text-base font-semibold text-[var(--accent-primary)]">
+                            {formatNum(convertErrorScale(item.rmse_nats, unit), 4)}
+                          </div>
+                          <div className="text-[10px] text-[var(--ink-muted)]">{eLabel}</div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         ) : (
@@ -470,6 +559,16 @@ export function LeaderboardPage({
                     <th className="py-3 px-2.5 text-right font-medium hidden md:table-cell">
                       <button
                         type="button"
+                        onClick={() => handleSort("multi")}
+                        className="inline-flex items-center gap-1 hover:text-[var(--ink-primary)] cursor-pointer whitespace-nowrap"
+                      >
+                        Multi-Idx
+                        <ArrowUpDown className="w-3 h-3 opacity-60" />
+                      </button>
+                    </th>
+                    <th className="py-3 px-2.5 text-right font-medium hidden lg:table-cell">
+                      <button
+                        type="button"
                         onClick={() => handleSort("additive")}
                         className="inline-flex items-center gap-1 hover:text-[var(--ink-primary)] cursor-pointer"
                       >
@@ -477,7 +576,7 @@ export function LeaderboardPage({
                         <ArrowUpDown className="w-3 h-3 opacity-60" />
                       </button>
                     </th>
-                    <th className="py-3 px-2.5 text-right font-medium hidden md:table-cell">
+                    <th className="py-3 px-2.5 text-right font-medium hidden lg:table-cell">
                       <button
                         type="button"
                         onClick={() => handleSort("fixed")}
@@ -621,9 +720,12 @@ export function LeaderboardPage({
                           {formatNum(convertErrorScale(row.models_rmse_nats, unit), 4)}
                         </td>
                         <td className="py-3.5 px-2.5 text-right font-mono-num text-xs text-[var(--ink-secondary)] hidden md:table-cell">
+                          {formatNum(convertErrorScale(row.multi_index_rmse_nats, unit), 4)}
+                        </td>
+                        <td className="py-3.5 px-2.5 text-right font-mono-num text-xs text-[var(--ink-secondary)] hidden lg:table-cell">
                           {formatNum(convertErrorScale(row.additive_rmse_nats, unit), 4)}
                         </td>
-                        <td className="py-3.5 px-2.5 text-right font-mono-num text-xs text-[var(--ink-secondary)] hidden md:table-cell">
+                        <td className="py-3.5 px-2.5 text-right font-mono-num text-xs text-[var(--ink-secondary)] hidden lg:table-cell">
                           {formatNum(convertErrorScale(row.fixed_rmse_nats, unit), 4)}
                         </td>
 

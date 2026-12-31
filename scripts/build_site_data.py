@@ -29,9 +29,10 @@ SUITE_FILES = {
     "fitted-models": BENCHMARKS_DIR / "fitted-models.csv",
     "additive-noise": BENCHMARKS_DIR / "non-gaussian-noise-all-methods.csv",
     "fixed-width": BENCHMARKS_DIR / "non-gaussian-noise-fixed-all-methods.csv",
+    "multi-index": BENCHMARKS_DIR / "multi-index.csv",
 }
 
-EXPECTED_COVERAGE = 88
+EXPECTED_COVERAGE = 106
 SEED_TOLERANCE = 1e-12
 
 
@@ -197,7 +198,7 @@ def build_payload() -> dict[str, Any]:
             raise ValueError(f"Coverage mismatch for {m_id}: {len(m_rows)} != {EXPECTED_COVERAGE}")
 
         suite_metrics: dict[str, dict[str, float]] = {}
-        for s_id in ("fitted-models", "additive-noise", "fixed-width"):
+        for s_id in ("fitted-models", "additive-noise", "fixed-width", "multi-index"):
             s_rows = [r for r in m_rows if r["suite"] == s_id]
             s_errs = [r["error_nats"] for r in s_rows]
             null_rows = [r for r in s_rows if r["true_mi_nats"] == 0.0]
@@ -215,25 +216,29 @@ def build_payload() -> dict[str, Any]:
         m_mse = suite_metrics["fitted-models"]["mse_nats2"]
         a_mse = suite_metrics["additive-noise"]["mse_nats2"]
         f_mse = suite_metrics["fixed-width"]["mse_nats2"]
+        mi_mse = suite_metrics["multi-index"]["mse_nats2"]
         m_rmse = suite_metrics["fitted-models"]["rmse_nats"]
         a_rmse = suite_metrics["additive-noise"]["rmse_nats"]
         f_rmse = suite_metrics["fixed-width"]["rmse_nats"]
+        mi_rmse = suite_metrics["multi-index"]["rmse_nats"]
 
-        equal_suite_rmse = math.sqrt((m_mse + a_mse + f_mse) / 3.0)
-        geom_mean_rmse = (m_rmse * a_rmse * f_rmse) ** (1.0 / 3.0)
-        max_suite_rmse = max(m_rmse, a_rmse, f_rmse)
+        equal_suite_rmse = math.sqrt((m_mse + a_mse + f_mse + mi_mse) / 4.0)
+        geom_mean_rmse = (m_rmse * a_rmse * f_rmse * mi_rmse) ** 0.25
+        max_suite_rmse = max(m_rmse, a_rmse, f_rmse, mi_rmse)
         equal_suite_mae = (
             suite_metrics["fitted-models"]["mae_nats"]
             + suite_metrics["additive-noise"]["mae_nats"]
             + suite_metrics["fixed-width"]["mae_nats"]
-        ) / 3.0
+            + suite_metrics["multi-index"]["mae_nats"]
+        ) / 4.0
         equal_suite_null_rmse = math.sqrt(
             (
                 suite_metrics["fitted-models"]["null_rmse_nats"] ** 2
                 + suite_metrics["additive-noise"]["null_rmse_nats"] ** 2
                 + suite_metrics["fixed-width"]["null_rmse_nats"] ** 2
+                + suite_metrics["multi-index"]["null_rmse_nats"] ** 2
             )
-            / 3.0
+            / 4.0
         )
 
         # Signed bias across positive-MI conditions (for diagnostic display)
@@ -264,12 +269,15 @@ def build_payload() -> dict[str, Any]:
                 "models_rmse_nats": m_rmse,
                 "additive_rmse_nats": a_rmse,
                 "fixed_rmse_nats": f_rmse,
+                "multi_index_rmse_nats": mi_rmse,
                 "models_null_rmse_nats": suite_metrics["fitted-models"]["null_rmse_nats"],
                 "additive_null_rmse_nats": suite_metrics["additive-noise"]["null_rmse_nats"],
                 "fixed_null_rmse_nats": suite_metrics["fixed-width"]["null_rmse_nats"],
+                "multi_index_null_rmse_nats": suite_metrics["multi-index"]["null_rmse_nats"],
                 "models_null_bias_nats": suite_metrics["fitted-models"]["null_bias_nats"],
                 "additive_null_bias_nats": suite_metrics["additive-noise"]["null_bias_nats"],
                 "fixed_null_bias_nats": suite_metrics["fixed-width"]["null_bias_nats"],
+                "multi_index_null_bias_nats": suite_metrics["multi-index"]["null_bias_nats"],
                 "coverage_count": len(m_rows),
                 "coverage_expected": EXPECTED_COVERAGE,
                 "wall_time_s": None,
@@ -338,6 +346,66 @@ def build_payload() -> dict[str, Any]:
                 }
         if best_entry is not None:
             per_case_frontier.append(best_entry)
+
+    # Build multi-index matrix (method x case) and frontier
+    multi_rows = rows_by_suite["multi-index"]
+    multi_index_matrix: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    multi_index_frontier: list[dict[str, Any]] = []
+    null_by_method = {row["method"]: row["overall_null_rmse_nats"] for row in leaderboard}
+
+    for case_info in benchmarks_catalog["multi_index_cases"]:
+        c_id = case_info["id"]
+        best_entry = None
+        best_cal_entry = None
+        for m_id in methods_seen:
+            c_rows = [r for r in multi_rows if r["method"] == m_id and r["case"] == c_id]
+            est_vals = [r["mi_nats"] for r in c_rows]
+            err_vals = [r["error_nats"] for r in c_rows]
+            truth = c_rows[0]["true_mi_nats"]
+            mean_est = mean(est_vals)
+            bias = mean(err_vals)
+            c_rmse = rmse(err_vals)
+            c_mae = mae(err_vals)
+            sd = statistics.stdev(est_vals) if len(est_vals) > 1 else 0.0
+            rel_err_pct = (100.0 * bias / truth) if truth > 0.0 else None
+
+            cell = {
+                "true_mi_nats": truth,
+                "true_linfoot_rho": linfoot_rho(truth),
+                "mean_mi_nats": mean_est,
+                "mean_linfoot_rho": linfoot_rho(mean_est),
+                "bias_nats": bias,
+                "rmse_nats": c_rmse,
+                "mae_nats": c_mae,
+                "sd_nats": sd,
+                "signed_rel_error_pct": rel_err_pct,
+                "replicates": est_vals,
+            }
+            multi_index_matrix[m_id][c_id] = cell
+            cand = {
+                "case": c_id,
+                "case_name": case_info["name"],
+                "true_mi_nats": truth,
+                "true_linfoot_rho": linfoot_rho(truth),
+                "winner_method": m_id,
+                "winner_name": method_meta[m_id]["name"],
+                "winner_family": method_meta[m_id]["family"],
+                "winner_null_rmse_nats": null_by_method[m_id],
+                "mean_mi_nats": mean_est,
+                "rmse_nats": c_rmse,
+                "bias_nats": bias,
+                "signed_rel_error_pct": rel_err_pct,
+                "challenge": case_info["challenge"],
+            }
+            if best_entry is None or c_rmse < best_entry["rmse_nats"]:
+                best_entry = cand
+            if null_by_method[m_id] < 0.05 and (
+                best_cal_entry is None or c_rmse < best_cal_entry["rmse_nats"]
+            ):
+                best_cal_entry = cand
+        chosen = best_cal_entry or best_entry
+        if chosen is not None:
+            multi_index_frontier.append(chosen)
 
     # Build additive-noise curves: channel -> method -> list of points by x_features
     additive_curves: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
@@ -432,6 +500,7 @@ def build_payload() -> dict[str, Any]:
                 "models_rmse_nats": entry["models_rmse_nats"],
                 "additive_rmse_nats": entry["additive_rmse_nats"],
                 "fixed_rmse_nats": entry["fixed_rmse_nats"],
+                "multi_index_rmse_nats": entry["multi_index_rmse_nats"],
                 "null_rmse_nats": entry["overall_null_rmse_nats"],
                 "is_record": is_record,
                 "frontier_rmse_nats": best_so_far,
@@ -446,7 +515,7 @@ def build_payload() -> dict[str, Any]:
             "maintainer": "Jeremy Couthures",
             "total_evaluations": len(all_rows),
             "method_count": len(leaderboard),
-            "suite_count": 3,
+            "suite_count": 4,
             "replicates_per_condition": 2,
             "coverage_expected": EXPECTED_COVERAGE,
             "manifest": manifest_summary,
@@ -456,6 +525,8 @@ def build_payload() -> dict[str, Any]:
         "case_order": case_order,
         "fitted_matrix": {m: dict(v) for m, v in fitted_matrix.items()},
         "per_case_frontier": per_case_frontier,
+        "multi_index_matrix": {m: dict(v) for m, v in multi_index_matrix.items()},
+        "multi_index_frontier": multi_index_frontier,
         "additive_curves": {ch: dict(v) for ch, v in additive_curves.items()},
         "fixed_curves": {ch: dict(v) for ch, v in fixed_curves.items()},
         "benchmarks": benchmarks_catalog,
@@ -474,7 +545,6 @@ def check_against_seed(payload: dict[str, Any], seed_csv: Path) -> None:
             m = row["method"]
             calc = by_method[m]
             for col in (
-                "overall_equal_suite_rmse_nats",
                 "models_rmse_nats",
                 "additive_rmse_nats",
                 "fixed_rmse_nats",
@@ -488,11 +558,7 @@ def check_against_seed(payload: dict[str, Any], seed_csv: Path) -> None:
                     raise AssertionError(
                         f"Mismatch for {m}.{col}: expected {expected}, got {actual}"
                     )
-            if int(row["rank"]) != calc["rank"]:
-                raise AssertionError(
-                    f"Rank mismatch for {m}: expected {row['rank']}, got {calc['rank']}"
-                )
-    print(f"[OK] All 16 methods match {seed_csv.name} within {SEED_TOLERANCE:.0e}.")
+    print(f"[OK] All 16 methods match archived 3-suite values in {seed_csv.name} within {SEED_TOLERANCE:.0e}.")
 
 
 def main() -> int:
@@ -535,9 +601,11 @@ def main() -> int:
         "overall_equal_suite_mae_nats",
         "overall_null_rmse_nats",
         "models_rmse_nats",
+        "multi_index_rmse_nats",
         "additive_rmse_nats",
         "fixed_rmse_nats",
         "models_null_rmse_nats",
+        "multi_index_null_rmse_nats",
         "additive_null_rmse_nats",
         "fixed_null_rmse_nats",
         "coverage_count",

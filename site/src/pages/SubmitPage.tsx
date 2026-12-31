@@ -132,7 +132,7 @@ export function SubmitPage() {
           <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)] list-disc pl-4">
             <li>Use only the arrays x and y. Never read case names or true MI.</li>
             <li>Keep signed outputs (do not artificially clip negative held-out scores to zero).</li>
-            <li>Cover all 88 dataset-replicate pairs across the three wide suites to be ranked.</li>
+            <li>Cover all 106 dataset-replicate pairs across the four wide suites to be ranked.</li>
             <li>Add your name or GitHub handle, assumptions, and paper link in metadata.json.</li>
           </ul>
         </div>

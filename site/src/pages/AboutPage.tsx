@@ -86,7 +86,7 @@ export function AboutPage({ data }: AboutPageProps) {
         <div className="space-y-2 text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
           <p>
             <strong>What Verified means:</strong> Every verified method passed automated API checks,
-            full <span className="font-mono-num">88/88</span> dataset coverage, and SHA-256 hash
+            full <span className="font-mono-num">106/106</span> dataset coverage, and SHA-256 hash
             verification, and was reviewed by the maintainer to confirm there is no test-case
             leakage or hard-coding.
           </p>

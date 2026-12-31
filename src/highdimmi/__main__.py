@@ -19,6 +19,7 @@ from .estimators import (
     shannon_mi,
 )
 from .model_benchmarks import MODEL_CASES, run_model_benchmarks
+from .multi_index_benchmarks import MULTI_INDEX_CASES, run_multi_index_benchmarks
 from .noise_benchmarks import (
     ACTIVE_COUNTS,
     CASES as NOISE_CASES,
@@ -194,11 +195,16 @@ def main(argv=None):
         "benchmark-models",
         help="Compare analytical fitted models, numerical estimates, and existing baselines.",
     )
+    multi_index = commands.add_parser(
+        "benchmark-multi-index",
+        help="Compare all estimators on multi-index exact-MI challenges plus a null control.",
+    )
     for comparison, seed in (
         (scalar, 41),
         (noise, 57),
         (fixed_width, 57),
         (models, 41),
+        (multi_index, 41),
     ):
         comparison.add_argument("--samples", type=int, default=20_000)
         comparison.add_argument("--repeats", type=int, default=2)
@@ -229,7 +235,11 @@ def main(argv=None):
     )
     models.add_argument("--features", type=int, default=1024)
     models.add_argument("--cases", nargs="+", choices=MODEL_CASES, default=MODEL_CASES)
-    for comparison in (benchmark, scalar, noise, fixed_width, models):
+    multi_index.add_argument("--features", type=int, default=1024)
+    multi_index.add_argument(
+        "--cases", nargs="+", choices=MULTI_INDEX_CASES, default=MULTI_INDEX_CASES
+    )
+    for comparison in (benchmark, scalar, noise, fixed_width, models, multi_index):
         fingerprints = comparison.add_mutually_exclusive_group()
         fingerprints.add_argument(
             "--datasets-only",
@@ -261,12 +271,13 @@ def main(argv=None):
                 print(f"Verified {count} dataset fingerprints.")
             else:
                 _write_rows(published_datasets())
-        elif args.command in ("benchmark-scalar", "benchmark-models"):
-            benchmark_function = (
-                run_model_benchmarks
-                if args.command == "benchmark-models"
-                else run_scalar_benchmarks
-            )
+        elif args.command in ("benchmark-scalar", "benchmark-models", "benchmark-multi-index"):
+            if args.command == "benchmark-models":
+                benchmark_function = run_model_benchmarks
+            elif args.command == "benchmark-multi-index":
+                benchmark_function = run_multi_index_benchmarks
+            else:
+                benchmark_function = run_scalar_benchmarks
             _write_benchmark(
                 args,
                 benchmark_function,

@@ -58,7 +58,7 @@ export function getRouteMeta(route: RouteState): { title: string; description: s
       return {
         title: "HighDimMI: High-Dimensional Mutual Information Benchmark & Leaderboard",
         description:
-          "Open, maintainer-verified benchmark and leaderboard comparing 16 mutual information estimators (1948 to 2026) at d_x = 1,024 and N = 20,000 across 1,408 evaluations.",
+          "Open, maintainer-verified benchmark and leaderboard comparing 16 mutual information estimators (1948 to 2026) at d_x = 1,024 and N = 20,000 across 4 suites and 1,696 evaluations.",
       };
   }
 }

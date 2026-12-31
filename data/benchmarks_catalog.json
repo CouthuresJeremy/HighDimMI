@@ -37,6 +37,18 @@
       "replicates": 2,
       "conditions": 19,
       "description": "Fixes total predictor width at d_x = 1,024 while concentrating the exact same population MI into fewer informative coordinates (1,024 down to 1), plus an independent null control."
+    },
+    {
+      "id": "multi-index",
+      "name": "Hard & Multi-Index",
+      "short_name": "Multi-Idx",
+      "seed": 41,
+      "n_samples": 20000,
+      "x_features": 1024,
+      "y_features": 1,
+      "replicates": 2,
+      "conditions": 9,
+      "description": "Nine exact-MI stress cases (N = 20,000, d_x = 1,024, d_y = 1): six multi-index interactions where no single 1-D projection suffices, correlated power-law features, a high-MI (3.0 nats) channel, and an independent null control."
     }
   ],
   "fitted_model_cases": [
@@ -132,6 +144,77 @@
       "true_mi_nats": 0.5715560602059956,
       "params": "kappa = 2 (circular)",
       "formula_latex": "U_Y = (U_S + \\Theta) \\bmod 1,\\; \\Theta \\sim \\mathrm{vM}(0, \\kappa=2)"
+    }
+  ],
+  "multi_index_cases": [
+    {
+      "id": "independent",
+      "name": "Independent (Null)",
+      "true_mi_nats": 0.0,
+      "formula_latex": "X \\perp Y \\implies I(X; Y) = 0",
+      "challenge": "Null calibration control on the shared Gaussian predictor matrix."
+    },
+    {
+      "id": "parity-2",
+      "name": "Two-Feature Parity",
+      "true_mi_nats": 0.4946319372140727,
+      "best_1d_pct": 30,
+      "formula_latex": "B = \\mathbf{1}\\{X_a X_b > 0\\},\\; q = 0.05 \\implies I = \\ln 2 + q\\ln q + (1-q)\\ln(1-q)",
+      "challenge": "Each active feature alone has zero MI with Y. Best single 1-D projection reaches ~30% of true MI."
+    },
+    {
+      "id": "parity-3",
+      "name": "Three-Feature Parity",
+      "true_mi_nats": 0.4946319372140727,
+      "best_1d_pct": 10,
+      "formula_latex": "B = \\mathbf{1}\\{X_a X_b X_c > 0\\},\\; q = 0.05 \\implies I = 0.4946\\text{ nats}",
+      "challenge": "Every single feature and every pair has zero MI with Y. Best single 1-D projection reaches ~10%."
+    },
+    {
+      "id": "gated-4",
+      "name": "Gated Feature Selection",
+      "true_mi_nats": 0.5108256237659908,
+      "best_1d_pct": 17,
+      "formula_latex": "G \\in \\{0,1,2,3\\} \\text{ from 2 gates},\\; S = Z_G,\\; Y = 0.8 S + 0.6\\varepsilon",
+      "challenge": "Two hidden gate features pick which of four signal features drives Y. Best 1-D projection reaches ~17%."
+    },
+    {
+      "id": "fold-tree-4",
+      "name": "Folded Composition Tree",
+      "true_mi_nats": 0.5108256237659908,
+      "best_1d_pct": 25,
+      "formula_latex": "L = \\psi(\\tfrac{X_a+X_b}{\\sqrt2}),\\; R = \\psi(\\tfrac{X_c+X_d}{\\sqrt2}),\\; S = \\psi(\\tfrac{L+R}{\\sqrt2})",
+      "challenge": "Two-level non-monotone composition tree with exact standard normal output. Best 1-D projection reaches ~25%."
+    },
+    {
+      "id": "digits-4",
+      "name": "Four Hidden Digits",
+      "true_mi_nats": 1.0817523710158177,
+      "best_1d_pct": 25,
+      "formula_latex": "S_j = \\mathbf{1}\\{(Q^\\top X)_j > 0\\},\\; j=1..4,\\; q=0.15 \\implies I = 4\\,I_{\\mathrm{BSC}}(q)",
+      "challenge": "Four orthogonal dense directions each control one binary digit of Y. Best 1-D projection reaches ~25%."
+    },
+    {
+      "id": "radial-8",
+      "name": "Hidden Radius (8-D)",
+      "true_mi_nats": 0.5108256237659908,
+      "best_1d_pct": 8,
+      "formula_latex": "R^2 = \\|Q^\\top X\\|_2^2 \\sim \\chi^2_8,\\; S = \\Phi^{-1}(F_{\\chi^2_8}(R^2)),\\; \\rho = 0.8",
+      "challenge": "Extreme multi-index stress test: isotropic radius in a hidden 8-D subspace. Best 1-D projection reaches ~8%."
+    },
+    {
+      "id": "correlated-anisotropic",
+      "name": "Correlated Anisotropic",
+      "true_mi_nats": 0.5108256237659908,
+      "formula_latex": "X = (Z\\odot\\sigma)Q^\\top,\\; \\sigma_j = (j+1)^{-0.6},\\; Y = 0.8 Z_{64} + 0.6\\varepsilon",
+      "challenge": "Strong power-law covariance across all 1,024 features (mimicking neural activations); signal hides on mid-variance mode 64."
+    },
+    {
+      "id": "high-mi-channel",
+      "name": "High-MI Channel (3 nats)",
+      "true_mi_nats": 3.0,
+      "formula_latex": "S = \\frac{1}{\\sqrt d}\\sum X_j,\\; Y = \\sqrt{1-e^{-6}}\\,S + e^{-3}\\varepsilon \\implies I = 3.0\\text{ nats}",
+      "challenge": "Near-deterministic high-MI regime (rho_I = 0.9988) above the ln(6) = 1.79 ceiling of 6-region discrete partitions."
     }
   ]
 }
