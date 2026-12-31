@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ExternalLink, GitPullRequest } from "lucide-react";
 import type { BenchmarkPayload, PageId, UnitMode } from "../types";
 import { MathTex } from "../components/MathTex";
-import { HistoryChart } from "../components/HistoryChart";
+import { HistoryChart, type HistoryMetric } from "../components/HistoryChart";
 import { convertErrorScale, errorUnitLabel, formatNum } from "../utils/metrics";
 import { routeHref } from "../utils/routes";
 
@@ -14,6 +14,7 @@ interface LiteraturePageProps {
 
 export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) {
   const [category, setCategory] = useState<string>("All");
+  const [historyMetric, setHistoryMetric] = useState<HistoryMetric>("models");
   const eLabel = errorUnitLabel(unit);
 
   const categories = useMemo(() => {
@@ -30,8 +31,38 @@ export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) 
   }, [data.literature.papers, category]);
 
   const recordMilestones = useMemo(() => {
-    return data.historical_points.filter((p) => p.is_record);
-  }, [data.historical_points]);
+    const getVal = (p: (typeof data.historical_points)[number]) => {
+      if (historyMetric === "models") return p.models_rmse_nats;
+      if (historyMetric === "multi-index") return p.multi_index_rmse_nats;
+      if (historyMetric === "additive") return p.additive_rmse_nats;
+      if (historyMetric === "fixed") return p.fixed_rmse_nats;
+      return p.overall_rmse_nats;
+    };
+    const ordered = [...data.historical_points].sort((a, b) =>
+      a.year !== b.year ? a.year - b.year : getVal(a) - getVal(b)
+    );
+    let best = Number.POSITIVE_INFINITY;
+    const recs: Array<{ pt: (typeof ordered)[number]; score: number }> = [];
+    for (const pt of ordered) {
+      const s = getVal(pt);
+      if (s < best - 1e-12) {
+        best = s;
+        recs.push({ pt, score: s });
+      }
+    }
+    return recs;
+  }, [data.historical_points, historyMetric]);
+
+  const metricLabel =
+    historyMetric === "models"
+      ? "Fitted Models (9 Nonlinear & Diverse Cases)"
+      : historyMetric === "multi-index"
+        ? "Hard & Multi-Index (9 Cases)"
+        : historyMetric === "additive"
+          ? "Additive Noise (16 to 1,024)"
+          : historyMetric === "fixed"
+            ? "Fixed-Width Sparsity"
+            : "Overall Equal-Suite Average (4 Suites)";
 
   return (
     <div className="space-y-10 max-w-5xl mx-auto">
@@ -52,12 +83,17 @@ export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) 
 
       {/* Historical Performance Chart (1948 to 2026) */}
       <section className="surface-card rounded-2xl p-5 sm:p-7 space-y-6">
-        <HistoryChart points={data.historical_points} unit={unit} />
+        <HistoryChart
+          points={data.historical_points}
+          unit={unit}
+          metric={historyMetric}
+          onMetricChange={setHistoryMetric}
+        />
 
         {/* Record-Breaking Milestones Table */}
         <div className="pt-4 border-t border-[var(--border-hairline)] space-y-3">
           <h3 className="text-sm font-semibold">
-            Overall Frontier Progression (Equal-Suite RMSE on HighDimMI)
+            Record Progression: {metricLabel}
           </h3>
           <div className="overflow-x-auto rounded-xl border border-[var(--border-hairline)]">
             <table className="w-full text-xs text-left">
@@ -67,12 +103,12 @@ export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) 
                   <th className="py-2.5 px-3 font-medium">Method</th>
                   <th className="py-2.5 px-3 font-medium">Authors / Credit</th>
                   <th className="py-2.5 px-3 font-medium">Family</th>
-                  <th className="py-2.5 px-3 text-right font-medium">Overall RMSE ({eLabel})</th>
+                  <th className="py-2.5 px-3 text-right font-medium">Suite RMSE ({eLabel})</th>
                   <th className="py-2.5 px-3 text-right font-medium">Null RMSE</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]">
-                {recordMilestones.map((m) => (
+                {recordMilestones.map(({ pt: m, score }) => (
                   <tr key={m.method} className="hover:bg-[var(--bg-subtle)]/50">
                     <td className="py-2.5 px-3 font-mono-num font-semibold text-[var(--accent-verified)]">
                       {m.year}
@@ -83,7 +119,7 @@ export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) 
                     <td className="py-2.5 px-3 text-[var(--ink-secondary)]">{m.author}</td>
                     <td className="py-2.5 px-3 text-[var(--ink-muted)]">{m.family}</td>
                     <td className="py-2.5 px-3 text-right font-mono-num font-semibold">
-                      {formatNum(convertErrorScale(m.overall_rmse_nats, unit), 4)}
+                      {formatNum(convertErrorScale(score, unit), 4)}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono-num text-[var(--ink-muted)]">
                       {formatNum(convertErrorScale(m.null_rmse_nats, unit), 4)}
@@ -93,10 +129,12 @@ export function LiteraturePage({ data, unit, onNavigate }: LiteraturePageProps) 
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-[var(--ink-muted)]">
-            Note: Separate Gaussian Flow (2024, Butakov et al. / HighDimMI) holds the current best
-            score on the Fixed-Width Sparsity suite (0.2619 nats) and on nonlinear shears (0.0177
-            nats). Use the suite tabs above the chart to view each track separately.
+          <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+            Why does <strong>Overall</strong> only show two records (1948 and 2024) while{" "}
+            <strong>Models</strong> shows steady drops (1948 → 2017 → 2023 → 2026)? Because the
+            Overall average includes the linear 3-nat High-MI test, where linear Gaussian models
+            score well even though they miss nonlinear and multi-index cases by 90%. Use the suite
+            tabs above the chart to inspect progress on each type of problem.
           </p>
         </div>
       </section>

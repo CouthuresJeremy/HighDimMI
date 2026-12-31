@@ -301,10 +301,11 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                 </div>
               </div>
               <p className="text-xs text-[var(--ink-muted)] mt-1">
-                Positive-MI columns show signed relative bias{" "}
-                <MathTex latex="100 \times (\hat{I} - I) / I" />. The <strong>Indep.</strong>{" "}
-                column shows signed null bias in <span className="font-mono-num">{eLabel}</span>.
-                Click any row for full diagnostics.
+                <strong>How to read this grid:</strong> each row is an estimator, each column is a
+                test problem (true MI shown under the name). <strong>Green (~0%)</strong> means
+                accurate. <strong>Blue (-100%)</strong> means the method missed the signal.{" "}
+                <strong>Red (+)</strong> means it overestimated or hallucinated dependence on pure
+                noise (<strong>Indep.</strong> column, shown in {eLabel}).
               </p>
             </div>
             <div className="flex items-center gap-2 text-[11px] font-mono-num shrink-0">
@@ -435,9 +436,28 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
       {/* TAB 2: NOISE ROBUSTNESS CURVES */}
       {tab === "noise" && (
         <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex p-1 rounded-lg subtle-panel text-xs">
+          {/* Plain-English intro */}
+          <div className="p-4 rounded-xl accent-callout text-xs text-[var(--ink-secondary)] leading-relaxed space-y-1">
+            <div>
+              <strong>How to read this chart:</strong> Adding random useless columns does not change
+              the true mutual information. A good estimator should stay flat on the{" "}
+              <strong className="text-[var(--accent-verified)]">dashed green line</strong> as you
+              move from left to right. A curve that drops toward 0 means the estimator loses the
+              signal when noise grows.
+            </div>
+            <div className="text-[var(--ink-muted)]">
+              {noiseSuite === "additive"
+                ? "Current experiment (Additive Noise): 16 informative features stay fixed while we append random junk features from 16 up to 1,024 total columns."
+                : "Current experiment (Fixed Width): total width stays fixed at 1,024 features while the exact same signal is squeezed into fewer informative columns (1,024 down to 1)."}
+            </div>
+          </div>
+
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                1. Choose noise experiment
+              </div>
+              <div className="flex flex-wrap p-1 rounded-lg subtle-panel text-xs">
                 <button
                   type="button"
                   onClick={() => setNoiseSuite("additive")}
@@ -463,21 +483,32 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {data.benchmarks.noise_channels.map((ch) => (
-                <button
-                  key={ch.id}
-                  type="button"
-                  onClick={() => setChannelId(ch.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                    channelId === ch.id
-                      ? "bg-[var(--accent-primary)] text-white border-transparent"
-                      : "surface-card text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]"
-                  }`}
-                >
-                  {ch.name}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                2. Choose hidden relationship type (data generator)
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {data.benchmarks.noise_channels.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setChannelId(ch.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                      channelId === ch.id
+                        ? "bg-[var(--accent-primary)] text-white border-transparent"
+                        : "surface-card text-[var(--ink-secondary)] hover:border-[var(--accent-primary)]"
+                    }`}
+                  >
+                    {ch.id === "independent"
+                      ? "Pure Noise (0)"
+                      : ch.id === "student-t"
+                        ? "Student-t (heavy tails)"
+                        : ch.id === "clayton"
+                          ? "Clayton (tail skew)"
+                          : "Von Mises (circular)"}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -738,8 +769,15 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
       {tab === "compare" && (
         <div className="space-y-6">
           <div className="surface-card rounded-2xl p-5 space-y-3">
-            <div className="text-xs font-medium text-[var(--ink-secondary)]">
-              Select 2 to 4 estimators to compare head-to-head ({compareMethods.length}/4):
+            <div className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              <strong>How to use Compare:</strong> pick 2 to 4 methods below to compare them head to
+              head. In the bar charts at the bottom, the{" "}
+              <strong className="text-[var(--accent-verified)]">vertical green line</strong> is the
+              exact true answer: the closer a bar ends to that green line, the better. Red bars
+              going left of zero mean negative (overfit) estimates.
+            </div>
+            <div className="text-xs font-medium text-[var(--ink-muted)]">
+              Selected estimators ({compareMethods.length}/4):
             </div>
             <div className="flex flex-wrap gap-1.5">
               {data.leaderboard.map((m) => {

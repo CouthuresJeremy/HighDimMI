@@ -27,7 +27,7 @@ export function convertErrorScale(errNats: number, unit: UnitMode): number {
 
 export function unitLabel(unit: UnitMode): string {
   if (unit === "bits") return "bits";
-  if (unit === "linfoot") return "ρ_I";
+  if (unit === "linfoot") return "ρᵢ";
   return "nats";
 }
 

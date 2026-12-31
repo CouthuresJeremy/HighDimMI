@@ -3,14 +3,29 @@ import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import type { HistoricalPoint, UnitMode } from "../types";
 import { convertErrorScale, errorUnitLabel, formatNum } from "../utils/metrics";
 
+export type HistoryMetric = "overall" | "models" | "multi-index" | "additive" | "fixed";
+
 interface HistoryChartProps {
   points: HistoricalPoint[];
   unit: UnitMode;
   compact?: boolean;
+  metric?: HistoryMetric;
+  onMetricChange?: (m: HistoryMetric) => void;
   onSelectMethod?: (methodId: string) => void;
 }
 
-type HistoryMetric = "overall" | "models" | "multi-index" | "additive" | "fixed";
+const HISTORY_SUITE_HINTS: Record<HistoryMetric, string> = {
+  overall:
+    "Average across all 4 suites. The large 3-nat linear High-MI case keeps 1948 Gaussian close to the top overall, even though it misses nonlinear cases.",
+  models:
+    "Fitted Models (9 diverse nonlinear, variance, heavy-tail, and region cases): error dropped by more than half from 1948 (0.361) to 2026 (0.161).",
+  "multi-index":
+    "Hard & Multi-Index (9 cases): XOR parity, trees, gates, correlated features, and 3-nat High-MI. Still wide open on pure multi-index interactions.",
+  additive:
+    "Additive Noise (16 to 1,024 features): shows steady progress keeping estimates stable as junk columns are added.",
+  fixed:
+    "Fixed Width (1,024 total features, signal squeezed into fewer columns): Separate Gaussian Flow (2024) leads this track.",
+};
 
 interface ViewBoxBounds {
   xMin: number;
@@ -23,9 +38,16 @@ export function HistoryChart({
   points,
   unit,
   compact = false,
+  metric: controlledMetric,
+  onMetricChange,
   onSelectMethod,
 }: HistoryChartProps) {
-  const [metric, setMetric] = useState<HistoryMetric>("overall");
+  const [internalMetric, setInternalMetric] = useState<HistoryMetric>("overall");
+  const metric = controlledMetric ?? internalMetric;
+  const setMetric = (m: HistoryMetric) => {
+    setInternalMetric(m);
+    onMetricChange?.(m);
+  };
   const [hovered, setHovered] = useState<HistoricalPoint | null>(null);
   const [zoomBounds, setZoomBounds] = useState<ViewBoxBounds | null>(null);
   const [dragBox, setDragBox] = useState<{
@@ -263,8 +285,7 @@ export function HistoryChart({
             Progress Across the Ages (1948 to 2026)
           </h3>
           <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-            Each method is plotted at the year its core idea was introduced on the same matched
-            benchmark data. Drag across the plot or use the zoom controls to inspect close points.
+            {HISTORY_SUITE_HINTS[metric]}
           </p>
         </div>
 

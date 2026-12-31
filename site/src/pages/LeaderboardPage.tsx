@@ -44,6 +44,28 @@ interface LeaderboardPageProps {
 
 type SortKey = "primary" | "models" | "multi" | "additive" | "fixed" | "null" | "mae";
 
+const SUITE_EXPLANATIONS: Record<SuiteTab, string> = {
+  overall:
+    "Balanced average across all 4 test suites below (106 matched datasets per method). Lower RMSE means closer to the exact ground truth.",
+  "fitted-models":
+    "9 single-index test shapes at 1,024 features: linear, magnitude-only, variance-only, nonlinear shear, heavy tails, region mixtures, local copulas, rare events, and pure noise.",
+  "multi-index":
+    "9 hardest open tests at 1,024 features: 6 multi-feature interactions (XOR parity, gates, trees, 8-D radius), correlated features, high MI (3 nats), and pure noise.",
+  "additive-noise":
+    "Noise-invariance test: 16 informative features stay fixed while we append random junk columns up to 1,024 total features. True MI never changes.",
+  "fixed-width":
+    "Sparsity test: total width stays fixed at 1,024 features while the exact same signal is squeezed into fewer columns (1,024 down to 1).",
+  frontier:
+    "Best individual estimator on each test case, showing clearly that no single method wins on every distribution.",
+};
+
+const UNIT_EXPLANATIONS: Record<UnitMode, string> = {
+  nats: "Nats (natural log): standard unit in statistics and ML. 0 = independent, higher = stronger dependence (unbounded).",
+  bits: "Bits (log base 2): same MI divided by ln(2) ≈ 0.693. 1 bit means knowing X cuts uncertainty in Y in half.",
+  linfoot:
+    "Linfoot correlation (0 to 1): rescales MI onto a correlation-like [0, 1] scale where 0 = independent and 1 = deterministic. Ranking errors stay in nats.",
+};
+
 export function LeaderboardPage({
   data,
   unit,
@@ -316,14 +338,19 @@ export function LeaderboardPage({
             <div className="flex items-center gap-1 p-1 rounded-lg subtle-panel text-xs">
               {(
                 [
-                  { id: "nats", label: "Nats" },
-                  { id: "bits", label: "Bits" },
-                  { id: "linfoot", label: "Linfoot" },
-                ] as Array<{ id: UnitMode; label: string }>
+                  { id: "nats", label: "Nats", tip: "Natural log units (standard math/ML scale)" },
+                  { id: "bits", label: "Bits", tip: "Base-2 log units (nats / 0.693)" },
+                  {
+                    id: "linfoot",
+                    label: "Linfoot",
+                    tip: "Normalized 0-to-1 correlation scale: sqrt(1 - exp(-2*MI))",
+                  },
+                ] as Array<{ id: UnitMode; label: string; tip: string }>
               ).map((u) => (
                 <button
                   key={u.id}
                   type="button"
+                  title={u.tip}
                   onClick={() => onChangeUnit(u.id)}
                   className={`px-2.5 py-1 rounded-md font-medium transition-all cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
                     unit === u.id
@@ -345,18 +372,42 @@ export function LeaderboardPage({
           </div>
         </div>
 
-        {/* Linfoot explanation note when active */}
-        {unit === "linfoot" && (
+        {/* Plain-English suite & unit explanation strip */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 rounded-xl subtle-panel text-xs text-[var(--ink-secondary)]">
+          <div className="flex items-start gap-2">
+            <HelpCircle className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+            <span>{SUITE_EXPLANATIONS[suiteTab]}</span>
+          </div>
+          <span className="text-[11px] text-[var(--ink-muted)] sm:text-right shrink-0">
+            {unit === "nats"
+              ? "Unit: Nats (natural log, 0 = indep.)"
+              : unit === "bits"
+                ? "Unit: Bits (base-2 log, nats / 0.693)"
+                : "Scale: Linfoot 0 to 1 (errors in nats)"}
+          </span>
+        </div>
+
+        {/* Detailed unit help banner when Bits or Linfoot is selected */}
+        {unit !== "nats" && (
           <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl accent-callout text-xs text-[var(--ink-secondary)] leading-relaxed">
             <HelpCircle className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
             <p>
-              <strong>
-                Continuous Proficiency Scale (Linfoot <MathTex latex="\rho_I" />):
-              </strong>{" "}
-              Shows MI estimates and true values on the invariant <MathTex latex="[0, 1]" /> scale{" "}
-              <MathTex latex="\rho_I(X;Y) = \sqrt{1 - e^{-2I(X;Y)}}" />. This is the continuous
-              version of Theil&apos;s discrete proficiency{" "}
-              <MathTex latex="U(Y \mid X) = I(X;Y) / H(Y)" />. Ranking errors stay in nats.
+              {unit === "bits" ? (
+                <>
+                  <strong>Bits (<MathTex latex="\log_2" />):</strong> {UNIT_EXPLANATIONS.bits}
+                </>
+              ) : (
+                <>
+                  <strong>
+                    Continuous Proficiency Scale (Linfoot <MathTex latex="\rho_I" />):
+                  </strong>{" "}
+                  Shows MI estimates and true values on the invariant <MathTex latex="[0, 1]" />{" "}
+                  scale <MathTex latex="\rho_I(X;Y) = \sqrt{1 - e^{-2I(X;Y)}}" /> (0 = independent,
+                  1 = deterministic, matches <MathTex latex="|\rho|" /> for Gaussians). This is the
+                  continuous version of Theil&apos;s discrete proficiency{" "}
+                  <MathTex latex="U(Y \mid X) = I(X;Y) / H(Y)" />. Ranking errors stay in nats.
+                </>
+              )}
             </p>
           </div>
         )}
