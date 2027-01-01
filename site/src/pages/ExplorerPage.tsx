@@ -970,7 +970,7 @@ export function ExplorerPage({ data, unit, onChangeUnit, dark }: ExplorerPagePro
                   onClick={() => setActiveMethods(orderedNoiseMethods.map((m) => m.method))}
                   className="text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
-                  Show all 16
+                  Show all {data.leaderboard.length}
                 </button>
                 <button
                   type="button"

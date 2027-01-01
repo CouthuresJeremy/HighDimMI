@@ -79,6 +79,22 @@ def _model_samples(n, width, case, seed, replicate):
     return x, (b + rng.random(n)) / k, _label_truth(k, fraction)
 
 
+def model_datasets(n, width, repeats, seed, cases):
+    """Yield the replicate, X, and labeled outcomes for each group sharing X."""
+    separate = ("separate-shear", "student-t-model")
+    shared = tuple(case for case in cases if case not in separate)
+    groups = ((shared,) if shared else ()) + tuple(
+        (case,) for case in cases if case in separate
+    )
+    for replicate in range(repeats):
+        for group in groups:
+            outcomes = {}
+            for case in group:
+                x, y, truth = _model_samples(n, width, case, seed, replicate)
+                outcomes[case] = y, truth
+            yield replicate, x, outcomes
+
+
 def run_model_benchmarks(
     n=20_000,
     width=1024,
@@ -104,40 +120,30 @@ def run_model_benchmarks(
     baseline = tuple(method for method in methods if method in METHODS)
     fitted = tuple(method for method in methods if method in FITTED_METHODS)
     passes = tuple(selected for selected in (baseline, fitted) if selected)
-    separate = ("separate-shear", "student-t-model")
-    shared = tuple(case for case in cases if case not in separate)
-    groups = ((shared,) if shared else ()) + tuple(
-        (case,) for case in cases if case in separate
-    )
-    for replicate in range(repeats):
-        for group in groups:
-            outcomes = {}
-            for case in group:
-                x, y, truth = _model_samples(n, width, case, seed, replicate)
-                outcomes[case] = y, truth
-            if datasets_only:
-                yield from dataset_rows(x, outcomes, replicate=replicate, seed=seed)
-                continue
-            for selected in passes:
-                for case, method, backend, truth, estimate in _compare_scalar_outcomes(
-                    x,
-                    outcomes,
-                    methods=selected,
-                    shared_ksg=ksg if "ksg" in selected else None,
-                    fold_seed=seed + replicate,
-                    folds=folds,
-                    threads=threads,
-                ):
-                    yield {
-                        "case": case,
-                        "replicate": replicate,
-                        "seed": seed,
-                        "n_samples": n,
-                        "x_features": width,
-                        "y_features": 1,
-                        "method": method,
-                        "backend": backend,
-                        "true_mi_nats": truth,
-                        "mi_nats": estimate,
-                        "error_nats": estimate - truth,
-                    }
+    for replicate, x, outcomes in model_datasets(n, width, repeats, seed, cases):
+        if datasets_only:
+            yield from dataset_rows(x, outcomes, replicate=replicate, seed=seed)
+            continue
+        for selected in passes:
+            for case, method, backend, truth, estimate in _compare_scalar_outcomes(
+                x,
+                outcomes,
+                methods=selected,
+                shared_ksg=ksg if "ksg" in selected else None,
+                fold_seed=seed + replicate,
+                folds=folds,
+                threads=threads,
+            ):
+                yield {
+                    "case": case,
+                    "replicate": replicate,
+                    "seed": seed,
+                    "n_samples": n,
+                    "x_features": width,
+                    "y_features": 1,
+                    "method": method,
+                    "backend": backend,
+                    "true_mi_nats": truth,
+                    "mi_nats": estimate,
+                    "error_nats": estimate - truth,
+                }

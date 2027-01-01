@@ -60,6 +60,19 @@ class ScalarBenchmarkTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "single-column"):
                     method(x, x)
 
+    def test_flexible_densities_refuse_repeated_outcomes(self):
+        rng = np.random.default_rng(5)
+        x, y = rng.normal(size=(600, 4)), rng.normal(size=600)
+        one_repeat = y.copy()
+        one_repeat[0] = one_repeat[1]
+        for method in (flexcode_mi, spline_flow_mi):
+            self.assertLess(abs(method(x, y)), 0.05)
+            for tied in (rng.integers(0, 3, 600), one_repeat):
+                with self.assertRaisesRegex(ValueError, "repeated"):
+                    method(x, tied)
+                with self.assertRaisesRegex(ValueError, "repeated"):
+                    method(tied, x)
+
     def test_exact_shared_ksg_reproduces_the_standard_estimator(self):
         try:
             from highdimmi.estimators.ksg._shared import shared_ksg_scores

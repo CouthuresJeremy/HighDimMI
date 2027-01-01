@@ -128,6 +128,22 @@ def _noise_rows(x, outcomes, *, replicate, seed, methods, shared_ksg, folds, thr
         }
 
 
+def noise_datasets(n, active, widths, repeats, seed, cases):
+    """Yield the replicate, X, and labeled outcomes for each total width."""
+    for replicate in range(repeats):
+        columns, priorities, outcomes = _matched_samples(
+            n, active, max(widths), cases, seed, replicate
+        )
+        labeled_outcomes = {
+            (case, 0 if case == "independent" else active): outcome
+            for case, outcome in outcomes.items()
+        }
+        for width in widths:
+            order = np.argsort(priorities[:width], kind="stable")
+            x = columns[:, order]
+            yield replicate, x, labeled_outcomes
+
+
 def run_noise_benchmarks(
     n=20_000,
     active=16,
@@ -156,32 +172,31 @@ def run_noise_benchmarks(
     shared_ksg = (
         _ksg_backend(ksg_backend) if "ksg" in methods and not datasets_only else None
     )
-    for replicate in range(repeats):
-        columns, priorities, outcomes = _matched_samples(
-            n, active, max(widths), cases, seed, replicate
-        )
-        labeled_outcomes = {
-            (case, 0 if case == "independent" else active): outcome
-            for case, outcome in outcomes.items()
-        }
-        for width in widths:
-            order = np.argsort(priorities[:width], kind="stable")
-            x = columns[:, order]
-            if datasets_only:
-                yield from dataset_rows(
-                    x, labeled_outcomes, replicate=replicate, seed=seed
-                )
-                continue
-            yield from _noise_rows(
-                x,
-                labeled_outcomes,
-                replicate=replicate,
-                seed=seed,
-                methods=methods,
-                shared_ksg=shared_ksg,
-                folds=folds,
-                threads=threads,
+    for replicate, x, outcomes in noise_datasets(n, active, widths, repeats, seed, cases):
+        if datasets_only:
+            yield from dataset_rows(
+                x, outcomes, replicate=replicate, seed=seed
             )
+            continue
+        yield from _noise_rows(
+            x,
+            outcomes,
+            replicate=replicate,
+            seed=seed,
+            methods=methods,
+            shared_ksg=shared_ksg,
+            folds=folds,
+            threads=threads,
+        )
+
+
+def fixed_width_datasets(n, width, active_counts, repeats, seed, cases):
+    """Yield the replicate, X, and labeled outcomes at a fixed total width."""
+    for replicate in range(repeats):
+        yield (
+            replicate,
+            *_fixed_width_samples(n, width, active_counts, cases, seed, replicate),
+        )
 
 
 def run_fixed_width_noise_benchmarks(
@@ -217,10 +232,9 @@ def run_fixed_width_noise_benchmarks(
     shared_ksg = (
         _ksg_backend(ksg_backend) if "ksg" in methods and not datasets_only else None
     )
-    for replicate in range(repeats):
-        x, outcomes = _fixed_width_samples(
-            n, width, active_counts, cases, seed, replicate
-        )
+    for replicate, x, outcomes in fixed_width_datasets(
+        n, width, active_counts, repeats, seed, cases
+    ):
         if datasets_only:
             yield from dataset_rows(x, outcomes, replicate=replicate, seed=seed)
             continue

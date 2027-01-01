@@ -8,7 +8,12 @@ import sys
 import numpy as np
 
 from ._version import __version__
-from .benchmark_manifest import published_datasets, verify_manifest
+from .benchmark_manifest import (
+    MANIFEST_SUITES,
+    describe_matches,
+    published_datasets,
+    verify_manifest,
+)
 from .benchmark_reporting import reproduce_figures, summarize_replicates
 from .benchmarks import run_benchmarks
 from .estimators import (
@@ -120,8 +125,8 @@ def _write_benchmark(args, benchmark, *values, **options):
         _write_rows(datasets())
         return
     if args.verify_datasets:
-        count = verify_manifest(args.verify_datasets, datasets(), allow_subset=True)
-        print(f"Verified {count} dataset fingerprints.", file=sys.stderr)
+        matches = verify_manifest(args.verify_datasets, datasets(), allow_subset=True)
+        print(describe_matches(matches), file=sys.stderr)
     _write_rows(rows(False))
 
 
@@ -158,7 +163,14 @@ def main(argv=None):
         help="Generate or verify the published dataset fingerprints.",
     )
     manifest.add_argument(
-        "--verify", metavar="CSV", help="Compare against a saved SHA-256 manifest."
+        "--verify", metavar="CSV", help="Compare against a saved manifest."
+    )
+    manifest.add_argument(
+        "--suites",
+        nargs="+",
+        choices=MANIFEST_SUITES,
+        default=MANIFEST_SUITES,
+        help="Restrict to some suites (default: all).",
     )
 
     estimate = commands.add_parser(
@@ -277,7 +289,7 @@ def main(argv=None):
         fingerprints.add_argument(
             "--datasets-only",
             action="store_true",
-            help="Write dataset SHA-256 fingerprints without fitting estimators.",
+            help="Write dataset fingerprints without fitting estimators.",
         )
         fingerprints.add_argument(
             "--verify-datasets",
@@ -300,10 +312,13 @@ def main(argv=None):
                 print(path)
         elif args.command == "benchmark-manifest":
             if args.verify:
-                count = verify_manifest(args.verify, published_datasets())
-                print(f"Verified {count} dataset fingerprints.")
+                partial = set(args.suites) != set(MANIFEST_SUITES)
+                matches = verify_manifest(
+                    args.verify, published_datasets(args.suites), allow_subset=partial
+                )
+                print(describe_matches(matches))
             else:
-                _write_rows(published_datasets())
+                _write_rows(published_datasets(args.suites))
         elif args.command in ("benchmark-scalar", "benchmark-models", "benchmark-multi-index"):
             if args.command == "benchmark-models":
                 benchmark_function = run_model_benchmarks

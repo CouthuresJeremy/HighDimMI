@@ -15,15 +15,18 @@ cd HighDimMI
 cp -r submissions/templates/estimator_template submissions/estimators/my_method
 
 # 3. Edit estimator.py (your function) and metadata.json (your name or @handle)
-# 4. Run the local verifier (takes a few seconds)
+# 4. Run the local verifier (add --quick to skip the full-size null check)
 python scripts/verify_submission.py submissions/estimators/my_method
 
-# 5. Commit, push to your fork, and open a Pull Request on GitHub`;
+# 5. Run the 106 official datasets and write results.csv
+python scripts/run_submission.py submissions/estimators/my_method
+
+# 6. Commit, push to your fork, and open a Pull Request on GitHub`;
 
 const AGENT_PROMPT = `Clone https://github.com/CouthuresJeremy/HighDimMI and read AGENTS.md.
-Look at the hardest cases in site/src/generated/benchmark-data.json (separate-shear, local-copulas, rare-labels, and fixed-width sparsity k=1 at d_x=1024).
+Look at the hardest cases in site/src/generated/benchmark-data.json (separate-shear, local-copulas, rare-labels, and fixed-width with k=16 to 1024 at d_x=1024).
 Write a general-purpose MI estimator (no hard-coded test detection) in submissions/estimators/<slug>/ implementing estimate_mi(x, y, *, seed=0) -> float.
-Run \`python scripts/verify_submission.py submissions/estimators/<slug>\`, report null calibration and per-case errors, and prepare a clean Pull Request.`;
+Run \`python scripts/verify_submission.py submissions/estimators/<slug>\` and \`python scripts/run_submission.py submissions/estimators/<slug>\`, report null calibration and per-case errors, and prepare a clean Pull Request.`;
 
 export function SubmitPage() {
   const [copied, setCopied] = useState<string | null>(null);
@@ -66,8 +69,8 @@ export function SubmitPage() {
           },
           {
             step: "Step 3",
-            title: "Run Local Check",
-            desc: "Run verify_submission.py. It checks shapes, row-order invariance, and null sanity in seconds.",
+            title: "Check and Run",
+            desc: "verify_submission.py tests row order, tied outcomes, and null calibration. run_submission.py writes your results.csv.",
           },
           {
             step: "Step 4",

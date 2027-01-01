@@ -1,6 +1,7 @@
-"""Check submitted challenges and the metadata shown on the website."""
+"""Check submissions, their verifier, and the metadata shown on the website."""
 
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -8,9 +9,11 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 CHALLENGES = ROOT / "submissions" / "challenges"
+ESTIMATOR_TEMPLATE = ROOT / "submissions" / "templates" / "estimator_template"
 
 
 def _load_script(name):
@@ -57,6 +60,134 @@ class ChallengeSubmissionTests(unittest.TestCase):
             entries = SITE_DATA.read_challenges(Path(folder))
         self.assertEqual([entry["folder"] for entry in entries], ["shown"])
         self.assertIsNone(entries[0]["true_mi_nats"])
+
+
+class EstimatorVerifierTests(unittest.TestCase):
+    """Each fake below returns finite numbers, which alone must not be enough."""
+
+    def verify(self, body, *, quick=True, **meta):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "estimator"
+            shutil.copytree(ESTIMATOR_TEMPLATE, copy)
+            path = copy / "metadata.json"
+            base = json.loads(path.read_text(encoding="utf-8"))
+            path.write_text(json.dumps({**base, **meta}), encoding="utf-8")
+            source = (copy / "estimator.py").read_text(encoding="utf-8")
+            source = source.replace("def estimate_mi(", "def honest(")
+            (copy / "estimator.py").write_text(
+                f"{source}\n\ndef estimate_mi(x, y, *, seed=0):\n    {body}\n",
+                encoding="utf-8",
+            )
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                VERIFIER.verify_estimator(copy, quick=quick)
+            return output.getvalue()
+
+    def test_accepts_the_template_method(self):
+        self.assertIn("[PASS]", self.verify("return honest(x, y)"))
+
+    def test_rejects_a_constant(self):
+        with self.assertRaisesRegex(ValueError, "independent data"):
+            self.verify("return 5.0")
+        with self.assertRaisesRegex(ValueError, "must increase"):
+            self.verify("return 0.05")
+
+    def test_rejects_dependence_on_row_order(self):
+        with self.assertRaisesRegex(ValueError, "Reordering"):
+            self.verify("return honest(x, y) * (1 + 0.5 * np.tanh(x[0, 0]))")
+
+    def test_rejects_invented_information_from_tied_outcomes(self):
+        tied = "len(np.unique(y)) < 10"
+        with self.assertRaisesRegex(ValueError, "Three-level Y.*independent"):
+            self.verify(f"return 0.7 if {tied} else honest(x, y)")
+        with self.assertRaisesRegex(ValueError, "maximum possible"):
+            self.verify(f"return honest(x, y) * (4 if {tied} else 1)")
+
+    def test_accepts_refusing_tied_outcomes(self):
+        body = (
+            "if len(np.unique(y)) < len(y): raise ValueError('ties')\n"
+            "    return honest(x, y)"
+        )
+        self.assertIn("rejected with ValueError (ties)", self.verify(body))
+
+    def test_full_size_null_catches_bias_absent_from_small_samples(self):
+        body = "return honest(x, y) + 0.5 * (len(x) > 1000)"
+        with patch.object(VERIFIER, "SCALE_SHAPE", (1_200, 8)):
+            self.assertIn("SKIPPED", self.verify(body))
+            with self.assertRaisesRegex(ValueError, "N=1200, d=8"):
+                self.verify(body, quick=False)
+            report = self.verify(body, quick=False, known_null_bias_nats=0.6)
+        self.assertIn("declares a null bias of up to 0.6", report)
+
+
+class EstimatorRankingTests(unittest.TestCase):
+    """Rank a copy of the archived gaussian results as if it had been submitted."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.official = {
+            suite: SITE_DATA.read_suite_rows(suite, path)
+            for suite, path in (
+                *SITE_DATA.SUITE_FILES.items(),
+                ("vector-vector", SITE_DATA.VECTOR_VECTOR_FILE),
+            )
+        }
+
+    def submit(self, folder, status="verified", edit=None, **meta):
+        path = Path(folder) / "demo"
+        path.mkdir()
+        base = json.loads(
+            (ESTIMATOR_TEMPLATE / "metadata.json").read_text(encoding="utf-8")
+        )
+        base.update(id="demo", status=status, verified_by="Maintainer", **meta)
+        (path / "metadata.json").write_text(json.dumps(base), encoding="utf-8")
+        rows = [
+            {**row, "method": "demo"}
+            for suite in SITE_DATA.SUITE_FILES
+            for row in self.official[suite]
+            if row["method"] == "gaussian"
+        ]
+        rows = edit(rows) if edit else rows
+        with (path / "results.csv").open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, rows[0].keys())
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def build(self, **options):
+        with tempfile.TemporaryDirectory() as folder:
+            self.submit(folder, **options)
+            with (
+                patch.object(SITE_DATA, "ESTIMATORS_DIR", Path(folder)),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                return SITE_DATA.build_payload()
+
+    def test_verified_submission_is_ranked_and_pending_is_not(self):
+        payload = self.build()
+        by_method = {row["method"]: row for row in payload["leaderboard"]}
+        self.assertEqual(len(by_method), 17)
+        score = "overall_equal_suite_rmse_nats"
+        self.assertEqual(by_method["demo"][score], by_method["gaussian"][score])
+        self.assertFalse(by_method["demo"]["vector_vector_supported"])
+        self.assertEqual(
+            by_method["demo"]["code_path"], "submissions/estimators/demo/estimator.py"
+        )
+        self.assertEqual(len(self.build(status="pending")["leaderboard"]), 16)
+
+    def test_rejects_incomplete_or_altered_results(self):
+        def easier(rows):
+            first = rows[0]
+            truth = first["true_mi_nats"] + 0.1
+            changed = {**first, "true_mi_nats": truth, "error_nats": first["mi_nats"] - truth}
+            return [changed, *rows[1:]]
+
+        for options, message in (
+            ({"edit": lambda rows: rows[1:]}, "must cover exactly"),
+            ({"edit": easier}, "true MI differs"),
+            ({"edit": lambda rows: [{**r, "method": "x"} for r in rows]}, "another method"),
+            ({"strengths": ""}, "strengths"),
+        ):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                self.build(**options)
 
 
 if __name__ == "__main__":

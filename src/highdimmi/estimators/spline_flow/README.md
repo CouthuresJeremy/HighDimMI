@@ -12,3 +12,5 @@ $$
 Each outer training fold uses the [same discovery representation as FlexCode](../flexcode/README.md), with dense ridge projections and screened raw and folded normal scores. A separate fitting partition estimates the weight logits as regularized linear functions of the standardized context and its squares. L-BFGS minimizes the exact scalar negative log likelihood with its analytic gradient. Another partition calibrates a mixture with uniform density. Evaluation averages the resulting log density on the untouched test folds.
 
 The rank CDF is learned on the outer training rows. Dependence that the compact conditioning representation discards cannot contribute to the estimate. Use `spline_flow_mi(x, y, seed=0, folds=3)` or `estimate --method spline-flow`.
+
+The outcome must be continuous. Repeated values raise `ValueError`: their ranks are not uniform, so the fitted density would gain log score from the positions of the ties and report information even under independence. A constant outcome returns zero.

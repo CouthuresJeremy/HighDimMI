@@ -260,6 +260,39 @@ def _compare_vector_outcomes(
                 yield case, method, backend, truth, estimate
 
 
+def vector_vector_datasets(n, x_width, y_width, repeats, seed, cases):
+    """Yield the replicate, X, and labeled outcomes for each group sharing X."""
+    separate = ("nonlinear-bijection", "concept-subspace-noisy", "shared-student-t")
+    shared = tuple(case for case in cases if case not in separate)
+    groups = ((shared,) if shared else ()) + tuple(
+        (case,) for case in cases if case in separate
+    )
+
+    for replicate in range(repeats):
+        for group in groups:
+            if group == ("nonlinear-bijection",):
+                x, y, truth = _nonlinear_bijection_sample(
+                    n, x_width, y_width, seed, replicate
+                )
+                outcomes = {"nonlinear-bijection": (y, truth)}
+            elif group == ("concept-subspace-noisy",):
+                x, y, truth = _concept_subspace_sample(
+                    n, x_width, y_width, seed, replicate
+                )
+                outcomes = {"concept-subspace-noisy": (y, truth)}
+            elif group == ("shared-student-t",):
+                x, y, truth = _shared_student_t_sample(
+                    n, x_width, y_width, seed, replicate
+                )
+                outcomes = {"shared-student-t": (y, truth)}
+            else:
+                x = np.random.default_rng([seed + replicate, 99]).standard_normal(
+                    (n, x_width)
+                )
+                outcomes = _shared_vector_outcomes(x, y_width, group, seed, replicate)
+            yield replicate, x, outcomes
+
+
 def run_vector_vector_benchmarks(
     n=20_000,
     x_width=1024,
@@ -300,58 +333,30 @@ def run_vector_vector_benchmarks(
     fitted = tuple(method for method in methods if method in FITTED_METHODS)
     passes = tuple(selected for selected in (baseline, fitted) if selected)
 
-    separate = ("nonlinear-bijection", "concept-subspace-noisy", "shared-student-t")
-    shared = tuple(case for case in cases if case not in separate)
-    groups = ((shared,) if shared else ()) + tuple(
-        (case,) for case in cases if case in separate
-    )
+    for replicate, x, outcomes in vector_vector_datasets(n, x_width, y_width, repeats, seed, cases):
+        if datasets_only:
+            yield from dataset_rows(x, outcomes, replicate=replicate, seed=seed)
+            continue
 
-    for replicate in range(repeats):
-        for group in groups:
-            if group == ("nonlinear-bijection",):
-                x, y, truth = _nonlinear_bijection_sample(
-                    n, x_width, y_width, seed, replicate
-                )
-                outcomes = {"nonlinear-bijection": (y, truth)}
-            elif group == ("concept-subspace-noisy",):
-                x, y, truth = _concept_subspace_sample(
-                    n, x_width, y_width, seed, replicate
-                )
-                outcomes = {"concept-subspace-noisy": (y, truth)}
-            elif group == ("shared-student-t",):
-                x, y, truth = _shared_student_t_sample(
-                    n, x_width, y_width, seed, replicate
-                )
-                outcomes = {"shared-student-t": (y, truth)}
-            else:
-                x = np.random.default_rng([seed + replicate, 99]).standard_normal(
-                    (n, x_width)
-                )
-                outcomes = _shared_vector_outcomes(x, y_width, group, seed, replicate)
-
-            if datasets_only:
-                yield from dataset_rows(x, outcomes, replicate=replicate, seed=seed)
-                continue
-
-            for selected in passes:
-                for case, method, backend, truth, estimate in _compare_vector_outcomes(
-                    x,
-                    outcomes,
-                    methods=selected,
-                    shared_ksg=ksg if "ksg" in selected else None,
-                    fold_seed=seed + replicate,
-                    threads=threads,
-                ):
-                    yield {
-                        "case": case,
-                        "replicate": replicate,
-                        "seed": seed,
-                        "n_samples": n,
-                        "x_features": x_width,
-                        "y_features": y_width,
-                        "method": method,
-                        "backend": backend,
-                        "true_mi_nats": truth,
-                        "mi_nats": estimate,
-                        "error_nats": estimate - truth,
-                    }
+        for selected in passes:
+            for case, method, backend, truth, estimate in _compare_vector_outcomes(
+                x,
+                outcomes,
+                methods=selected,
+                shared_ksg=ksg if "ksg" in selected else None,
+                fold_seed=seed + replicate,
+                threads=threads,
+            ):
+                yield {
+                    "case": case,
+                    "replicate": replicate,
+                    "seed": seed,
+                    "n_samples": n,
+                    "x_features": x_width,
+                    "y_features": y_width,
+                    "method": method,
+                    "backend": backend,
+                    "true_mi_nats": truth,
+                    "mi_nats": estimate,
+                    "error_nats": estimate - truth,
+                }

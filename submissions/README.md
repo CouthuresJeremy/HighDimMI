@@ -8,8 +8,8 @@ HighDimMI welcomes two kinds of community and AI-agent contributions via Pull Re
 ## Verification Lifecycle
 
 Every PR goes through two stages:
-1. **Automated CI Check:** Validates JSON metadata, blind API compliance (`estimate_mi(x, y, *, seed=0) -> float`), finiteness, permutation invariance, Gaussian monotonicity, and dataset SHA-256 fingerprints.
-2. **Maintainer Review (`Verified by Jeremy Couthures`):** The maintainer audits the mathematical assumptions, verifies no benchmark leakage or generator hard-coding exists, reproduces or signs off on the evaluation, and updates `"status": "verified"` before merging to `main` (which automatically updates the live GitHub Pages leaderboard).
+1. **Automated CI Check:** Validates JSON metadata, and blind API compliance (`estimate_mi(x, y, *, seed=0) -> float`). Estimators fail if they report information in independent data (small and full benchmark size), depend on row order, do not increase with Gaussian correlation, or invent information from a tied `Y`. The dataset manifest is verified separately.
+2. **Maintainer Review (`Verified by Jeremy Couthures`):** The maintainer audits the mathematical assumptions, verifies no benchmark leakage or generator hard-coding exists, reproduces the evaluation with `run_submission.py --check`, and updates `"status": "verified"` before merging to `main` (which automatically adds its `results.csv` to the live GitHub Pages leaderboard). Pending submissions are not ranked.
 
 ## Quick Start
 
@@ -20,6 +20,11 @@ cp -r submissions/templates/estimator_template submissions/estimators/my_method
 # 2. Implement estimate_mi(x, y, *, seed=0) and fill metadata.json
 # 3. Verify locally
 python scripts/verify_submission.py submissions/estimators/my_method
+
+# 4. Run all 106 official datasets and write results.csv
+python scripts/run_submission.py submissions/estimators/my_method
 ```
+
+If your method needs extra packages, list them in `submissions/estimators/my_method/requirements.txt`.
 
 For AI-assisted or autonomous agent submissions, point your agent to [`AGENTS.md`](../AGENTS.md).

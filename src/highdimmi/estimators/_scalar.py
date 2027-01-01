@@ -75,8 +75,17 @@ def _score_designs(designs, y, score_fold):
     return float(scores.mean())
 
 
-def _cross_fitted_score(x, y, score_fold, *, folds, seed):
+def _cross_fitted_score(x, y, score_fold, *, folds, seed, reject_ties=False):
     x, y = _scalar_blocks(x, y, minimum=max(8, 2 * folds))
+    if reject_ties:
+        # Tied ranks are not uniform, so a flexible density gains log score by
+        # learning their positions, even when X carries no information.
+        distinct = len(np.unique(y))
+        if 1 < distinct < len(y):
+            raise ValueError(
+                f"This estimator requires a continuous scalar outcome without repeated "
+                f"values; got {distinct} distinct values in {len(y)} rows."
+            )
     return _score_designs(_design_folds(x, folds=folds, seed=seed), y, score_fold)
 
 

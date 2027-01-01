@@ -4,6 +4,7 @@
 Usage:
     python scripts/verify_submission.py submissions/templates/estimator_template
     python scripts/verify_submission.py submissions/estimators/<slug>
+    python scripts/verify_submission.py submissions/estimators/<slug> --quick
     python scripts/verify_submission.py submissions/challenges/<slug> --kind challenge
 """
 
@@ -46,6 +47,13 @@ REQUIRED_CHALLENGE_META = {
 
 ALLOWED_STATUSES = {"pending", "verified", "verified_archived", "rejected"}
 
+# Limits in nats. Of the 16 published methods, all but histogram and MINE stay below
+# 0.052 on continuous nulls, and all stay below 0.033 when rows are reordered.
+NULL_LIMIT = 0.1
+PERMUTATION_LIMIT = 0.1
+TIED_NULL_LIMIT = 0.25
+SCALE_SHAPE = (20_000, 1024)
+
 
 def load_module(path: Path, module_name: str) -> Any:
     spec = importlib.util.spec_from_file_location(module_name, path)
@@ -56,7 +64,7 @@ def load_module(path: Path, module_name: str) -> Any:
     return mod
 
 
-def verify_estimator(sub_dir: Path) -> None:
+def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
     meta_path = sub_dir / "metadata.json"
     est_path = sub_dir / "estimator.py"
     if not meta_path.exists():
@@ -82,44 +90,101 @@ def verify_estimator(sub_dir: Path) -> None:
     if "seed" not in sig.parameters:
         raise TypeError("estimate_mi must accept a 'seed' keyword parameter (e.g. *, seed=0)")
 
-    # 1. Null sanity check (independent data)
+    def estimate(x: np.ndarray, y: np.ndarray) -> float:
+        # Copies keep an estimator that edits its inputs from affecting later checks.
+        value = float(mod.estimate_mi(x.copy(), y.copy(), seed=0))
+        if not math.isfinite(value):
+            raise ValueError(f"Estimate is not finite: {value}")
+        return value
+
+    # A method with a known null bias must declare it, so reviewers can see it.
+    declared = float(meta.get("known_null_bias_nats") or 0.0)
+    null_limit = max(NULL_LIMIT, declared)
+
+    def check_null(label: str, value: float, limit: float = null_limit) -> None:
+        if abs(value) > limit:
+            raise ValueError(
+                f"{label}: estimated {value:+.4f} nats on independent data "
+                f"(limit {limit:g}). If this bias is a documented property of the "
+                f"method, set known_null_bias_nats in metadata.json."
+            )
+
+    # 1. Independent data
     rng = np.random.default_rng(12345)
     x_null = rng.standard_normal((512, 16))
     y_null = rng.standard_normal((512, 1))
-    t0 = time.perf_counter()
-    mi_null = float(mod.estimate_mi(x_null, y_null, seed=0))
-    elapsed_null = time.perf_counter() - t0
-    if not math.isfinite(mi_null):
-        raise ValueError(f"Null estimate is not finite: {mi_null}")
+    mi_null = estimate(x_null, y_null)
+    check_null("Null check (N=512, d=16)", mi_null)
 
-    # 2. Permutation invariance check (row order must not matter up to tolerance)
-    perm = rng.permutation(512)
-    mi_perm = float(mod.estimate_mi(x_null[perm], y_null[perm], seed=0))
-    if not math.isfinite(mi_perm):
-        raise ValueError(f"Permuted estimate is not finite: {mi_perm}")
+    # 2. A stronger Gaussian channel must score higher. The draws are shared.
+    g_rng = np.random.default_rng(777)
+    x_g = g_rng.standard_normal((800, 8))
+    noise = g_rng.standard_normal((800, 1))
+    channels = {
+        rho: rho * x_g[:, :1] + math.sqrt(1.0 - rho * rho) * noise
+        for rho in (0.0, 0.5, 0.85)
+    }
+    scores = [estimate(x_g, y_g) for y_g in channels.values()]
+    if not scores[0] < scores[1] < scores[2]:
+        raise ValueError(
+            "Estimates must increase with Gaussian correlation (0, 0.5, 0.85); got "
+            + ", ".join(f"{score:+.4f}" for score in scores)
+        )
 
-    # 3. Monotonicity check on a clean Gaussian channel (rho = 0.0 -> 0.5 -> 0.85)
-    scores: list[float] = []
-    for rho in (0.0, 0.5, 0.85):
-        g_rng = np.random.default_rng(777)
-        s = g_rng.standard_normal((800, 1))
-        noise_x = g_rng.standard_normal((800, 7))
-        x_g = np.hstack([s, noise_x])
-        y_g = rho * s + math.sqrt(1.0 - rho * rho) * g_rng.standard_normal((800, 1))
-        val = float(mod.estimate_mi(x_g, y_g, seed=0))
-        if not math.isfinite(val):
-            raise ValueError(f"Gaussian channel estimate at rho={rho} is not finite: {val}")
-        scores.append(val)
+    # 3. Row order must not matter, beyond the effect of reshuffled folds
+    perm_diff = 0.0
+    for x, y, value in ((x_null, y_null, mi_null), (x_g, channels[0.85], scores[2])):
+        perm = rng.permutation(len(x))
+        perm_diff = max(perm_diff, abs(estimate(x[perm], y[perm]) - value))
+    if perm_diff > PERMUTATION_LIMIT:
+        raise ValueError(
+            f"Reordering the rows changed an estimate by {perm_diff:.4f} nats "
+            f"(limit {PERMUTATION_LIMIT:g})"
+        )
+
+    # 4. Tied outcomes: reject them with ValueError, or stay within what Y allows
+    tied_null = rng.integers(0, 3, (800, 1)).astype(float)
+    tied_signal = np.digitize(channels[0.85], (-0.43, 0.43)).astype(float)
+    try:
+        mi_tied = [
+            float(mod.estimate_mi(x_g.copy(), y.copy(), seed=0))
+            for y in (tied_null, tied_signal)
+        ]
+    except ValueError as error:
+        tied_report = f"rejected with ValueError ({error})"
+    else:
+        if not all(map(math.isfinite, mi_tied)):
+            raise ValueError(f"Three-level Y: estimates are not finite: {mi_tied}")
+        check_null("Three-level Y", mi_tied[0], max(TIED_NULL_LIMIT, declared))
+        if not mi_tied[1] <= math.log(3) + 0.05:
+            raise ValueError(
+                f"Three-level Y: estimated {mi_tied[1]:+.4f} nats, above its maximum "
+                f"possible MI of ln 3 = {math.log(3):.4f}"
+            )
+        tied_report = f"{mi_tied[0]:+.4f} independent, {mi_tied[1]:+.4f} dependent"
+
+    # 5. Independent data at the benchmark's own size, where overfitting can appear
+    # that the small check misses
+    scale_report = "SKIPPED (--quick); required before submitting"
+    if not quick:
+        x_wide = rng.standard_normal(SCALE_SHAPE)
+        y_wide = rng.standard_normal((SCALE_SHAPE[0], 1))
+        t0 = time.perf_counter()
+        mi_wide = estimate(x_wide, y_wide)
+        check_null(f"Null check (N={SCALE_SHAPE[0]}, d={SCALE_SHAPE[1]})", mi_wide)
+        scale_report = f"{mi_wide:+.5f} nats ({time.perf_counter() - t0:.1f} s)"
 
     print(f"[PASS] Estimator '{meta['id']}' ({meta['name']}) passed contract & sanity checks.")
-    print(f"       Null (N=512, d=16):   {mi_null:+.5f} nats ({elapsed_null*1000:.1f} ms)")
-    print(f"       Permuted diff:        {abs(mi_perm - mi_null):.5f} nats")
+    print(f"       Null (N=512, d=16):   {mi_null:+.5f} nats")
+    print(f"       Null (N={SCALE_SHAPE[0]}, d={SCALE_SHAPE[1]}): {scale_report}")
+    print(f"       Row order:            {perm_diff:.5f} nats maximum change")
     print(
         f"       Gaussian rho=(0,0.5,0.85): "
         f"{scores[0]:+.4f} -> {scores[1]:+.4f} -> {scores[2]:+.4f} nats"
     )
-    if scores[2] <= scores[0]:
-        print("[WARN] High-correlation channel did not exceed null estimate; inspect estimator fit.")
+    print(f"       Three-level Y:        {tied_report}")
+    if declared > NULL_LIMIT:
+        print(f"[WARN] Metadata declares a null bias of up to {declared:g} nats.")
 
 
 def verify_challenge(sub_dir: Path) -> None:
@@ -176,10 +241,15 @@ def main() -> int:
         default="estimator",
         help="Submission type.",
     )
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Skip the full-size null check while developing an estimator.",
+    )
     args = parser.parse_args()
 
     if args.kind == "estimator":
-        verify_estimator(args.path)
+        verify_estimator(args.path, quick=args.quick)
     else:
         verify_challenge(args.path)
     return 0
