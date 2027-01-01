@@ -25,6 +25,7 @@ def _load_script(name):
 
 VERIFIER = _load_script("verify_submission")
 SITE_DATA = _load_script("build_site_data")
+RUNNER = _load_script("run_submission")
 
 
 def _verify(path):
@@ -88,8 +89,16 @@ class EstimatorVerifierTests(unittest.TestCase):
     def test_rejects_a_constant(self):
         with self.assertRaisesRegex(ValueError, "independent data"):
             self.verify("return 5.0")
-        with self.assertRaisesRegex(ValueError, "must increase"):
+        with self.assertRaisesRegex(ValueError, "must score more than"):
             self.verify("return 0.05")
+
+    def test_warns_when_only_the_medium_signal_is_out_of_order(self):
+        # The medium channel is the only one with a correlation near 0.5.
+        body = (
+            "r = abs(np.corrcoef(x[:, 0], y[:, 0])[0, 1]); "
+            "return 0.0 if 0.3 < r < 0.7 else honest(x, y)"
+        )
+        self.assertIn("[WARN] The medium", self.verify(body))
 
     def test_rejects_dependence_on_row_order(self):
         with self.assertRaisesRegex(ValueError, "Reordering"):
@@ -117,6 +126,58 @@ class EstimatorVerifierTests(unittest.TestCase):
                 self.verify(body, quick=False)
             report = self.verify(body, quick=False, known_null_bias_nats=0.6)
         self.assertIn("declares a null bias of up to 0.6", report)
+
+
+class SubmissionRunTests(unittest.TestCase):
+    """Run the whole command on a small stand-in for the official suites."""
+
+    def run_main(self, folder, *options):
+        from highdimmi.model_benchmarks import model_datasets
+
+        small = {
+            "fitted-models": (
+                "benchmark-models",
+                41,
+                lambda seed: model_datasets(300, 4, 2, seed, ("independent", "dense-gaussian")),
+            )
+        }
+        argv = ["run_submission.py", str(folder), "--suites", "fitted-models", *options]
+        with (
+            patch.object(RUNNER, "RESULT_SUITES", small),
+            patch.object(RUNNER, "verify_manifest"),
+            patch("sys.argv", argv),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            code = RUNNER.main()
+        return code, output.getvalue()
+
+    def test_fresh_seed_exposes_memorized_draws_and_keeps_results(self):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "estimator"
+            shutil.copytree(ESTIMATOR_TEMPLATE, copy)
+            # Perfect on the official draws only: recognizes seed 41 and 42.
+            (copy / "estimator.py").write_text(
+                "import numpy as np\n"
+                "def estimate_mi(x, y, *, seed=0):\n"
+                "    r = np.corrcoef(x.sum(axis=1), y[:, 0])[0, 1]\n"
+                "    truth = 0.33667227663188276 if r > 0.35 else 0.0\n"
+                "    return truth if seed in (41, 42) else truth + 0.5\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(self.run_main(copy)[0], 0)
+            saved = (copy / "results.csv").read_bytes()
+            self.assertEqual(self.run_main(copy, "--check")[0], 0)
+            code, report = self.run_main(copy, "--fresh-seed", "900")
+            self.assertEqual(code, 0)
+            self.assertRegex(report, r"fitted-models +0\.0000 +0\.5000 +\+0\.5000")
+            self.assertEqual((copy / "results.csv").read_bytes(), saved)
+
+    def test_fresh_seed_avoids_the_official_draws(self):
+        for seed in (40, 41, 42, 56, 58, 72, 74, -5):
+            with self.subTest(seed=seed), self.assertRaisesRegex(ValueError, "official"):
+                RUNNER.choose_fresh_seed(seed)
+        self.assertEqual(RUNNER.choose_fresh_seed(43), 43)
+        self.assertGreaterEqual(RUNNER.choose_fresh_seed(-1), 1_000)
 
 
 class EstimatorRankingTests(unittest.TestCase):

@@ -21,4 +21,5 @@
 - [ ] Mathematical assumptions & implementation audited
 - [ ] No generator hard-coding or test leakage
 - [ ] Full 106/106 benchmark results reproduced with `python scripts/run_submission.py <path> --check`
+- [ ] Errors on new draws (`python scripts/run_submission.py <path> --fresh-seed`) are close to the official ones
 - [ ] Metadata `"status"` updated to `"verified"` with `"verified_by": "Jeremy Couthures"`

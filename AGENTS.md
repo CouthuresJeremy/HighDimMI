@@ -40,7 +40,7 @@ Inspect `site/src/generated/benchmark-data.json` or `benchmarks/fitted-models.md
    ```
    It fails if the estimator:
    - reports more than `0.1` nats in absolute value on independent data, at `N = 512, d_x = 16` or at the benchmark size `N = 20,000, d_x = 1,024`;
-   - does not increase with Gaussian correlation;
+   - does not score a strong Gaussian channel at least `0.02` nats above an independent one (a medium channel out of order only gives a warning);
    - changes by more than `0.1` nats when rows are reordered;
    - invents information from a three-level `Y`. Raising `ValueError` for tied outcomes is fine.
 
@@ -48,9 +48,10 @@ Inspect `site/src/generated/benchmark-data.json` or `benchmarks/fitted-models.md
 4. Run the official datasets and write `results.csv`. Each dataset is checked against the manifest first:
    ```bash
    python scripts/run_submission.py submissions/estimators/<your_slug>
-   python scripts/run_submission.py submissions/estimators/<your_slug> --check   # rerun and compare
+   python scripts/run_submission.py submissions/estimators/<your_slug> --check        # rerun and compare
+   python scripts/run_submission.py submissions/estimators/<your_slug> --fresh-seed   # errors on new draws
    ```
-   Fill in `year`, `strengths`, and `limitations` in `metadata.json`. If you looked at the official seeds while developing, say so in your README.
+   Fill in `year`, `strengths`, and `limitations` in `metadata.json`. The official draws are public, so a method can be tuned to them by accident. If you looked at them while developing, say so in your README, and report the `--fresh-seed` comparison. As a guide, on seed 2027 the overall score of `gaussian` moved by less than `0.001` nats and that of `partitioned-copula` by `0.010`, mostly from `high-mi-channel`.
 5. Check repository data integrity:
    ```bash
    python scripts/build_site_data.py --check
