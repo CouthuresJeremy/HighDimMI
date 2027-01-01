@@ -37,8 +37,48 @@ jobs:
       - name: Verify the dataset manifest
         run: python -m highdimmi benchmark-manifest --verify benchmarks/dataset-manifest.csv
 
-  submitted-estimators:
+  # Pull requests check the submissions they change, or all of them if the verifier
+  # or the package changes. Pushes to main check all of them.
+  list-submissions:
     runs-on: ubuntu-latest
+    outputs:
+      folders: ${{ steps.list.outputs.folders }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: List the submitted estimators to check
+        id: list
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          shopt -s nullglob
+          folders=()
+          scope=all
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- \
+              scripts/verify_submission.py src pyproject.toml .github/workflows/ci.yml; then
+            scope=changed
+          fi
+          for folder in submissions/estimators/*/; do
+            if [ "$scope" = all ] || ! git diff --quiet HEAD^1 HEAD -- "$folder"; then
+              folders+=("${folder%/}")
+            fi
+          done
+          json=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${folders[@]}")
+          echo "Checking $scope: $json"
+          echo "folders=$json" >> "$GITHUB_OUTPUT"
+
+  # One job per submission, so their requirements cannot conflict.
+  submitted-estimators:
+    needs: list-submissions
+    if: needs.list-submissions.outputs.folders != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: ${{ fromJSON(needs.list-submissions.outputs.folders) }}
+    env:
+      FOLDER: ${{ matrix.folder }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,19 +86,13 @@ jobs:
           python-version: "3.11"
       - name: Install HighDimMI
         run: python -m pip install -e .
-      - name: Verify every submitted estimator
+      - name: Install the submission's requirements
         run: |
-          shopt -s nullglob
-          failed=0
-          for folder in submissions/estimators/*/; do
-            echo "::group::$folder"
-            if [ -f "$folder/requirements.txt" ]; then
-              python -m pip install -r "$folder/requirements.txt" || failed=1
-            fi
-            python scripts/verify_submission.py "$folder" || failed=1
-            echo "::endgroup::"
-          done
-          exit $failed
+          if [ -f "$FOLDER/requirements.txt" ]; then
+            python -m pip install -r "$FOLDER/requirements.txt"
+          fi
+      - name: Verify the submission
+        run: python scripts/verify_submission.py "$FOLDER"
 
   build-site:
     runs-on: ubuntu-latest

@@ -111,6 +111,26 @@ class EstimatorVerifierTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "maximum possible"):
             self.verify(f"return honest(x, y) * (4 if {tied} else 1)")
 
+    def test_refusing_one_tied_case_does_not_excuse_the_other(self):
+        tied = "len(np.unique(y)) < 10"
+        related = "abs(np.corrcoef(x[:, 0], y[:, 0])[0, 1]) > 0.5"
+        for refuse, score, message in (
+            (related, 0.7, "Three-level Y.*independent"),
+            (f"not {related}", 4.0, "maximum possible"),
+        ):
+            body = (
+                f"if {tied} and {refuse}: raise ValueError('ties')\n"
+                f"    return {score} if {tied} else honest(x, y)"
+            )
+            with self.subTest(refuse=refuse), self.assertRaisesRegex(ValueError, message):
+                self.verify(body)
+
+    def test_rejects_an_invalid_declared_bias(self):
+        for value in (float("nan"), float("inf"), -0.1, True, "0.6"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "known_null_bias_nats must be"):
+                    self.verify("return honest(x, y)", known_null_bias_nats=value)
+
     def test_accepts_refusing_tied_outcomes(self):
         body = (
             "if len(np.unique(y)) < len(y): raise ValueError('ties')\n"

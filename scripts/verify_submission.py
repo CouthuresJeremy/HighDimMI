@@ -99,7 +99,16 @@ def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
         return value
 
     # A method with a known null bias must declare it, so reviewers can see it.
-    declared = float(meta.get("known_null_bias_nats") or 0.0)
+    declared = meta.get("known_null_bias_nats")
+    declared = 0.0 if declared is None else declared
+    if (
+        isinstance(declared, bool)
+        or not isinstance(declared, (int, float))
+        or not (math.isfinite(declared) and declared >= 0)
+    ):
+        raise ValueError(
+            f"known_null_bias_nats must be a finite number >= 0 or null, got {declared!r}"
+        )
     null_limit = max(NULL_LIMIT, declared)
 
     def check_null(label: str, value: float, limit: float = null_limit) -> None:
@@ -144,26 +153,27 @@ def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
             f"(limit {PERMUTATION_LIMIT:g})"
         )
 
-    # 4. Tied outcomes: reject them with ValueError, or stay within what Y allows
+    # 4. Tied outcomes: reject them with ValueError, or stay within what Y allows.
+    # Each case is judged alone, so refusing one cannot excuse a bad score on the other.
     tied_null = rng.integers(0, 3, (800, 1)).astype(float)
     tied_signal = np.digitize(channels[0.85], (-0.43, 0.43)).astype(float)
-    try:
-        mi_tied = [
-            float(mod.estimate_mi(x_g.copy(), y.copy(), seed=0))
-            for y in (tied_null, tied_signal)
-        ]
-    except ValueError as error:
-        tied_report = f"rejected with ValueError ({error})"
-    else:
-        if not all(map(math.isfinite, mi_tied)):
-            raise ValueError(f"Three-level Y: estimates are not finite: {mi_tied}")
-        check_null("Three-level Y", mi_tied[0], max(TIED_NULL_LIMIT, declared))
-        if not mi_tied[1] <= math.log(3) + 0.05:
+    tied_reports = []
+    for label, y_tied in (("independent", tied_null), ("dependent", tied_signal)):
+        try:
+            mi_tied = float(mod.estimate_mi(x_g.copy(), y_tied.copy(), seed=0))
+        except ValueError as error:
+            tied_reports.append(f"{label} rejected with ValueError ({error})")
+            continue
+        if not math.isfinite(mi_tied):
+            raise ValueError(f"Three-level Y ({label}): estimate is not finite: {mi_tied}")
+        if label == "independent":
+            check_null("Three-level Y", mi_tied, max(TIED_NULL_LIMIT, declared))
+        elif mi_tied > math.log(3) + 0.05:
             raise ValueError(
-                f"Three-level Y: estimated {mi_tied[1]:+.4f} nats, above its maximum "
+                f"Three-level Y: estimated {mi_tied:+.4f} nats, above its maximum "
                 f"possible MI of ln 3 = {math.log(3):.4f}"
             )
-        tied_report = f"{mi_tied[0]:+.4f} independent, {mi_tied[1]:+.4f} dependent"
+        tied_reports.append(f"{label} {mi_tied:+.4f}")
 
     # 5. Independent data at the benchmark's own size, where overfitting can appear
     # that the small check misses
@@ -184,7 +194,7 @@ def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
         f"       Gaussian rho=(0,0.5,0.85): "
         f"{scores[0]:+.4f} -> {scores[1]:+.4f} -> {scores[2]:+.4f} nats"
     )
-    print(f"       Three-level Y:        {tied_report}")
+    print(f"       Three-level Y:        {'; '.join(tied_reports)}")
     if not scores[0] < scores[1] < scores[2]:
         print("[WARN] The medium Gaussian channel did not score between the other two.")
     if declared > NULL_LIMIT:
