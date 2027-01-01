@@ -134,6 +134,25 @@ def _shared_outcomes(x, cases, seed, replicate):
     return outcomes
 
 
+def multi_index_datasets(n, width, repeats, seed, cases):
+    """Yield the replicate, X, and labeled outcomes for each group sharing X."""
+    separate = ("correlated-anisotropic",)
+    shared = tuple(case for case in cases if case not in separate)
+    groups = ((shared,) if shared else ()) + tuple(
+        (case,) for case in cases if case in separate
+    )
+
+    for replicate in range(repeats):
+        for group in groups:
+            if group == ("correlated-anisotropic",):
+                x, y, truth = _correlated_anisotropic_sample(n, width, seed, replicate)
+                outcomes = {"correlated-anisotropic": (y, truth)}
+            else:
+                x = np.random.default_rng([seed + replicate, 99]).standard_normal((n, width))
+                outcomes = _shared_outcomes(x, group, seed, replicate)
+            yield replicate, x, outcomes
+
+
 def run_multi_index_benchmarks(
     n=20_000,
     width=1024,
@@ -159,43 +178,30 @@ def run_multi_index_benchmarks(
     fitted = tuple(method for method in methods if method in FITTED_METHODS)
     passes = tuple(selected for selected in (baseline, fitted) if selected)
 
-    separate = ("correlated-anisotropic",)
-    shared = tuple(case for case in cases if case not in separate)
-    groups = ((shared,) if shared else ()) + tuple(
-        (case,) for case in cases if case in separate
-    )
-
-    for replicate in range(repeats):
-        for group in groups:
-            if group == ("correlated-anisotropic",):
-                x, y, truth = _correlated_anisotropic_sample(n, width, seed, replicate)
-                outcomes = {"correlated-anisotropic": (y, truth)}
-            else:
-                x = np.random.default_rng([seed + replicate, 99]).standard_normal((n, width))
-                outcomes = _shared_outcomes(x, group, seed, replicate)
-            if datasets_only:
-                yield from dataset_rows(x, outcomes, replicate=replicate, seed=seed)
-                continue
-            for selected in passes:
-                for case, method, backend, truth, estimate in _compare_scalar_outcomes(
-                    x,
-                    outcomes,
-                    methods=selected,
-                    shared_ksg=ksg if "ksg" in selected else None,
-                    fold_seed=seed + replicate,
-                    folds=folds,
-                    threads=threads,
-                ):
-                    yield {
-                        "case": case,
-                        "replicate": replicate,
-                        "seed": seed,
-                        "n_samples": n,
-                        "x_features": width,
-                        "y_features": 1,
-                        "method": method,
-                        "backend": backend,
-                        "true_mi_nats": truth,
-                        "mi_nats": estimate,
-                        "error_nats": estimate - truth,
-                    }
+    for replicate, x, outcomes in multi_index_datasets(n, width, repeats, seed, cases):
+        if datasets_only:
+            yield from dataset_rows(x, outcomes, replicate=replicate, seed=seed)
+            continue
+        for selected in passes:
+            for case, method, backend, truth, estimate in _compare_scalar_outcomes(
+                x,
+                outcomes,
+                methods=selected,
+                shared_ksg=ksg if "ksg" in selected else None,
+                fold_seed=seed + replicate,
+                folds=folds,
+                threads=threads,
+            ):
+                yield {
+                    "case": case,
+                    "replicate": replicate,
+                    "seed": seed,
+                    "n_samples": n,
+                    "x_features": width,
+                    "y_features": 1,
+                    "method": method,
+                    "backend": backend,
+                    "true_mi_nats": truth,
+                    "mi_nats": estimate,
+                    "error_nats": estimate - truth,
+                }

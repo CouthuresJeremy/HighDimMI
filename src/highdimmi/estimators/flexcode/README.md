@@ -9,3 +9,5 @@ The training fold separates three jobs.
 3. **Calibration** selects how much of the fitted density to mix with the uniform marginal by maximizing the log score on separate training rows. The final estimate averages the log score of this mixture on the untouched outer test folds.
 
 The empirical CDF estimates the ordering instead of using the original measurement scale. The discovery representation and finite cosine expansion limit which dependencies the model can represent. Held-out scoring measures the improvement from that fitted representation and density. Use `flexcode_mi(x, y, seed=0, folds=3)` or `estimate --method flexcode`.
+
+The outcome must be continuous. Repeated values raise `ValueError`: their ranks are not uniform, so the fitted density would gain log score from the positions of the ties and report information even under independence. A constant outcome returns zero.

@@ -15,8 +15,8 @@ Here are the highest-leverage mechanical / coding tasks you can safely hand to C
 2. **Add Runtime & Memory Profiling Support:**
    - Extend the benchmark runner CLI (`src/highdimmi/model_benchmarks.py` and `noise_benchmarks.py`) with optional `--profile` columns (`wall_time_s`, `peak_rss_mb`) and update `scripts/build_site_data.py` to ingest them (the website schema already has `wall_time_s` and `peak_rss_mb` fields ready!).
 
-3. **Fix Cross-Platform Discrete Manifest Dtype (Minor Package Issue):**
-   - In `src/highdimmi/benchmarks.py`, discrete ordinal arrays use platform-dependent integer width (`int32` on Windows vs `int64` on Linux), causing `dataset-manifest.csv` SHA-256 verification to differ on Windows for `discrete-ordinal`. Normalizing to explicit `np.int64` (matching Linux archive hashes) makes `benchmark-manifest --verify` pass identically on Windows and Linux.
+3. **Cross-Platform Manifest Verification (Done):**
+   - The archived `discrete-ordinal` hashes are `int32`, from NumPy 1.26 on Windows. Keep the generator's dtype as it is: the manifest's numerical sketches already accept `int64` and rounding differences. See `benchmarks/reproducibility.md`.
 
 4. **Update Maintainer Profile & Links:**
    - Replace placeholder contact links (affiliation, email, GitHub username, Scholar/LinkedIn) in `site/src/pages/AboutPage.tsx`, `site/src/components/Layout.tsx`, and `data/literature.json`.

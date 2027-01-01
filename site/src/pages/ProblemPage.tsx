@@ -229,9 +229,10 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
             4. The Five Benchmark Suites and Ground-Truth Formulas
           </h2>
           <p className="text-sm text-[var(--ink-secondary)]">
-            Every estimator receives the exact same seeded arrays, checked with SHA-256 dataset
-            hashes. The first four suites form the core vector-scalar ranking (16 methods); the
-            fifth is a dedicated vector-vector track (13 vector-capable methods).
+            Every estimator receives the same seeded arrays, checked against recorded dataset
+            fingerprints. The first four suites form the core vector-scalar ranking (
+            {data.meta.method_count} methods); the fifth is a dedicated vector-vector track (
+            {data.meta.vector_method_count} vector-capable methods).
           </p>
         </div>
 
@@ -444,12 +445,13 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
             SHA-256 Dataset Fingerprints ({data.meta.manifest.total_datasets} hashed datasets)
           </h3>
           <p className="text-xs text-[var(--ink-secondary)]">
-            You can check the exact <MathTex latex="(X, Y)" /> arrays before running any estimator
+            You can check the <MathTex latex="(X, Y)" /> arrays before running any estimator
             with{" "}
             <code className="px-1.5 py-0.5 rounded subtle-panel">
               python -m highdimmi benchmark-manifest --verify benchmarks/dataset-manifest.csv
             </code>
-            .
+            . Where your libraries round differently from ours, the hash changes, so the command
+            compares a numerical fingerprint instead.
           </p>
           <div className="overflow-x-auto rounded-lg border border-[var(--border-hairline)]">
             <table className="w-full text-[11px] font-mono-num">

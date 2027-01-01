@@ -10,6 +10,7 @@ import numpy as np
 
 from highdimmi.__main__ import main
 from highdimmi._benchmark_data import dataset_rows
+from highdimmi.benchmark_manifest import published_datasets, verify_manifest
 from highdimmi.benchmark_reporting import (
     _signed_relative_error_pct,
     summarize_replicates,
@@ -82,9 +83,14 @@ class BenchmarkReproducibilityTests(unittest.TestCase):
             self.assertEqual(
                 next(csv.DictReader(io.StringIO(result.getvalue())))["method"], "copula"
             )
-            digest = next(csv.DictReader(io.StringIO(manifest)))["dataset_sha256"]
+            row = next(csv.DictReader(io.StringIO(manifest)))
+            digest, sketch = row["dataset_sha256"], row["dataset_sketch"]
+            other_sketch = " ".join(["1", *sketch.split()[1:]])
             path.write_text(
-                manifest.replace(digest, "0" * len(digest)), encoding="utf-8"
+                manifest.replace(digest, "0" * len(digest)).replace(
+                    sketch, other_sketch
+                ),
+                encoding="utf-8",
             )
             with (
                 patch("highdimmi.scalar_benchmarks._compare_scalar_outcomes") as fit,
@@ -94,6 +100,53 @@ class BenchmarkReproducibilityTests(unittest.TestCase):
                 main([*args, "--verify-datasets", str(path)])
             fit.assert_not_called()
             self.assertIn("SHA-256 mismatch", errors.getvalue())
+
+    def test_sketch_accepts_rounding_and_rejects_changed_data(self):
+        rng = np.random.default_rng(3)
+        x, y = rng.standard_normal((2_000, 64)), rng.standard_normal(2_000)
+
+        def matches(a, b, **reference):
+            def rows(a, b):
+                return [
+                    {"suite": "s", **row}
+                    for row in dataset_rows(a, {"c": (b, 0)}, replicate=0, seed=1)
+                ]
+
+            expected = [{**row, **reference} for row in rows(x, y)]
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "manifest.csv"
+                with open(path, "w", newline="", encoding="utf-8") as file:
+                    writer = csv.DictWriter(file, expected[0].keys())
+                    writer.writeheader()
+                    writer.writerows(expected)
+                return dict(verify_manifest(path, rows(a, b)))
+
+        self.assertEqual(matches(x, y), {"exact": 1, "numerical": 0})
+        self.assertEqual(
+            matches(np.nextafter(x, 9), y * (1 + 1e-10)), {"exact": 0, "numerical": 1}
+        )
+        one_value = x.copy()
+        one_value[7, 5] += 0.001
+        for a, b in (
+            (one_value, y),
+            (x[::-1], y[::-1]),
+            (x, y[::-1]),
+            (x[:, ::-1], y),
+            (x, y[:, None]),
+            (x, y * 1.00001),
+        ):
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                matches(a, b)
+        # Manifests written before sketches existed still require the exact digest.
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            matches(np.nextafter(x, 9), y, dataset_sketch="")
+
+    def test_published_small_suite_matches_the_manifest(self):
+        source = Path(__file__).resolve().parents[1] / "benchmarks/dataset-manifest.csv"
+        matches = verify_manifest(
+            source, published_datasets(["benchmark"]), allow_subset=True
+        )
+        self.assertEqual(matches.total(), 144)
 
     def test_label_mixture_summary_matches_published_values(self):
         source = Path(__file__).resolve().parents[1] / "benchmarks/fitted-models.csv"

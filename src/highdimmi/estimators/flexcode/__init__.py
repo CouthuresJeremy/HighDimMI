@@ -38,5 +38,10 @@ def _flexcode_score(x_train, x_test, u_train, u_test):
 
 
 def flexcode_mi(x: ArrayLike, y: ArrayLike, *, seed: int = 0, folds: int = 3) -> float:
-    """Return the cross-fitted FlexCode log-score gain for a scalar outcome."""
-    return _cross_fitted_score(x, y, _flexcode_score, folds=folds, seed=seed)
+    """Return the cross-fitted FlexCode log-score gain for a scalar outcome.
+
+    Repeated outcome values raise ValueError. A constant outcome returns zero.
+    """
+    return _cross_fitted_score(
+        x, y, _flexcode_score, folds=folds, seed=seed, reject_ties=True
+    )

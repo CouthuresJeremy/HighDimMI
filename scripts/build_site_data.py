@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BENCHMARKS_DIR = ROOT / "benchmarks"
 DATA_DIR = ROOT / "data"
 CHALLENGES_DIR = ROOT / "submissions" / "challenges"
+ESTIMATORS_DIR = ROOT / "submissions" / "estimators"
 SITE_OUT = ROOT / "site" / "src" / "generated" / "benchmark-data.json"
 PUBLIC_DATA_DIR = ROOT / "site" / "public" / "data"
 
@@ -32,6 +33,23 @@ SUITE_FILES = {
     "multi-index": BENCHMARKS_DIR / "multi-index.csv",
 }
 VECTOR_VECTOR_FILE = BENCHMARKS_DIR / "vector-vector.csv"
+
+# Metadata shown on the site for a ranked submission.
+RANKED_META = (
+    "id",
+    "name",
+    "year",
+    "family",
+    "origin",
+    "author",
+    "supported_shapes",
+    "summary",
+    "assumptions",
+    "strengths",
+    "limitations",
+    "version",
+    "verified_by",
+)
 
 EXPECTED_COVERAGE = 106
 EXPECTED_VECTOR_COVERAGE = 16
@@ -46,7 +64,10 @@ def linfoot_rho(mi_nats: float) -> float:
     return mag if mi_nats >= 0.0 else -mag
 
 
-def read_suite_rows(suite_id: str, path: Path) -> list[dict[str, Any]]:
+def read_suite_rows(
+    suite_id: str, path: Path, *, combined: bool = False
+) -> list[dict[str, Any]]:
+    """Read and validate one suite. Combined files hold several, in a suite column."""
     rows: list[dict[str, Any]] = []
     seen_keys: set[tuple[Any, ...]] = set()
     truth_by_dataset: dict[tuple[Any, ...], float] = {}
@@ -54,6 +75,8 @@ def read_suite_rows(suite_id: str, path: Path) -> list[dict[str, Any]]:
     with path.open("r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         for line_no, raw in enumerate(reader, start=2):
+            if combined and raw["suite"] != suite_id:
+                continue
             case = raw["case"].strip()
             replicate = int(raw["replicate"])
             seed = int(raw["seed"])
@@ -172,6 +195,76 @@ def read_challenges(root: Path) -> list[dict[str, Any]]:
     return challenges
 
 
+def _dataset_truths(rows: list[dict[str, Any]]) -> dict[tuple[Any, ...], float]:
+    fields = (
+        "case",
+        "replicate",
+        "seed",
+        "n_samples",
+        "x_features",
+        "y_features",
+        "informative_features",
+    )
+    return {tuple(r[f] for f in fields): r["true_mi_nats"] for r in rows}
+
+
+def read_estimators(
+    root: Path, official: dict[str, list[dict[str, Any]]], known_ids: set[str]
+) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    """Read verified estimator submissions: catalog entries, and result rows by suite.
+
+    Results must cover the official datasets of every ranked suite. The vector-vector
+    track is optional. Pending and rejected submissions are not ranked.
+    """
+    entries: list[dict[str, Any]] = []
+    rows_by_suite: dict[str, list[dict[str, Any]]] = {suite: [] for suite in official}
+    for path in sorted(root.glob("*/metadata.json")):
+        folder = path.parent
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        if meta["status"] not in ("verified", "verified_archived"):
+            print(f"[INFO] {folder.name}: {meta['status']}, not ranked.")
+            continue
+        missing = [field for field in RANKED_META if not meta.get(field)]
+        if missing:
+            raise ValueError(f"{folder.name}: metadata.json needs {missing} to be ranked")
+        if meta["id"] in known_ids:
+            raise ValueError(f"{folder.name}: method id '{meta['id']}' is already used")
+        known_ids = known_ids | {meta["id"]}
+
+        results = folder / "results.csv"
+        if not results.exists():
+            raise FileNotFoundError(
+                f"{folder.name} is verified but has no results.csv; run "
+                f"scripts/run_submission.py on it"
+            )
+        for suite, official_rows in official.items():
+            rows = read_suite_rows(suite, results, combined=True)
+            if suite == "vector-vector" and not rows:
+                continue
+            if {r["method"] for r in rows} - {meta["id"]}:
+                raise ValueError(f"{folder.name}: results.csv names another method")
+            expected, actual = _dataset_truths(official_rows), _dataset_truths(rows)
+            if actual.keys() != expected.keys():
+                raise ValueError(
+                    f"{folder.name}: {suite} results must cover exactly the "
+                    f"{len(expected)} official datasets"
+                )
+            if any(abs(actual[key] - truth) > 1e-9 for key, truth in expected.items()):
+                raise ValueError(f"{folder.name}: {suite} true MI differs from the benchmark")
+            rows_by_suite[suite].extend(rows)
+        entries.append(
+            {
+                "author_handle": "",
+                "rank_invariant": False,
+                "paper_id": "",
+                **meta,
+                "verification_status": meta["status"],
+                "code_path": f"submissions/estimators/{folder.name}/estimator.py",
+            }
+        )
+    return entries, rows_by_suite
+
+
 def build_payload() -> dict[str, Any]:
     literature = json.loads((DATA_DIR / "literature.json").read_text(encoding="utf-8"))
     methods_catalog = json.loads((DATA_DIR / "methods_catalog.json").read_text(encoding="utf-8"))
@@ -180,15 +273,19 @@ def build_payload() -> dict[str, Any]:
     )
     method_meta = {m["id"]: m for m in methods_catalog["methods"]}
 
-    all_rows: list[dict[str, Any]] = []
-    rows_by_suite: dict[str, list[dict[str, Any]]] = {}
-    for suite_id, path in SUITE_FILES.items():
-        suite_rows = read_suite_rows(suite_id, path)
-        rows_by_suite[suite_id] = suite_rows
-        all_rows.extend(suite_rows)
+    rows_by_suite = {
+        suite_id: read_suite_rows(suite_id, path)
+        for suite_id, path in (*SUITE_FILES.items(), ("vector-vector", VECTOR_VECTOR_FILE))
+    }
+    submitted, submitted_rows = read_estimators(
+        ESTIMATORS_DIR, rows_by_suite, set(method_meta)
+    )
+    method_meta.update((entry["id"], entry) for entry in submitted)
+    for suite_id, rows in submitted_rows.items():
+        rows_by_suite[suite_id].extend(rows)
 
-    vector_rows = read_suite_rows("vector-vector", VECTOR_VECTOR_FILE)
-    rows_by_suite["vector-vector"] = vector_rows
+    all_rows = [row for suite_id in SUITE_FILES for row in rows_by_suite[suite_id]]
+    vector_rows = rows_by_suite["vector-vector"]
     vector_methods_seen = {r["method"] for r in vector_rows}
 
     methods_seen = sorted({r["method"] for r in all_rows})
@@ -653,7 +750,7 @@ def check_against_seed(payload: dict[str, Any], seed_csv: Path) -> None:
                     raise AssertionError(
                         f"Mismatch for {m}.{col}: expected {expected}, got {actual}"
                     )
-    print(f"[OK] All 16 methods match archived 3-suite values in {seed_csv.name} within {SEED_TOLERANCE:.0e}.")
+    print(f"[OK] All archived methods match archived 3-suite values in {seed_csv.name} within {SEED_TOLERANCE:.0e}.")
 
 
 def main() -> int:

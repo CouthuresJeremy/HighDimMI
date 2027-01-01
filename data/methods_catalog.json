@@ -13,7 +13,7 @@
       "summary": "Splits X and Y into adaptive regions along learned projection axes, fits a local Gaussian copula inside each region pair, and computes exact label plus local MI via cross-fitting.",
       "assumptions": "Dependence sits mainly along one learned projection axis per block and is locally close to a Gaussian copula.",
       "strengths": "Leads Fitted Models (0.161 RMSE) and Additive Noise (0.202 RMSE). Very accurate on label mixtures and scale-only signals with low null error.",
-      "limitations": "Underestimates curved within-X nonlinear shears (separate-shear), misses rare localized events (rare-labels), and loses accuracy under extreme sparsity at fixed width.",
+      "limitations": "Underestimates curved within-X nonlinear shears (separate-shear), misses rare localized events (rare-labels), and at fixed width recovers much less of a signal spread across 16 or more features than of one in a single feature.",
       "paper_id": "highdimmi2026",
       "code_path": "src/highdimmi/estimators/partitioned_copula/__init__.py",
       "verification_status": "verified_archived",
