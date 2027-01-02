@@ -2,7 +2,7 @@
   "meta": {
     "benchmark_version": "0.3.0",
     "protocol_status": "Public Development Benchmark",
-    "snapshot_date": "2026-12-31",
+    "snapshot_date": "2027-01-02",
     "maintainer": "Jeremy Couthures",
     "total_evaluations": 2010,
     "core_evaluations": 1802,
@@ -130,8 +130,11 @@
       "multi_index_null_bias_nats": -0.00019084290480827676,
       "coverage_count": 106,
       "coverage_expected": 106,
-      "wall_time_s": null,
+      "wall_time_s": 8.793,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": 0.14624473534560223,
+      "fresh_delta_nats": -0.003012973756281234,
+      "fresh_seed": 1866650265,
       "summary": "Compresses X into a few learned numbers T(X), then scores, on rows not used to learn them, how much better Y is predicted when T(X) is known. That gain is a lower bound on the mutual information. Formerly called Cross-Fitted Sufficient Summary (sufficient-summary-cf).",
       "assumptions": "Mutual information is invariant under the componentwise monotone (normal-score) transform applied first. Tied values of Y are spread at random within their rank interval, which leaves the mutual information unchanged. The estimate is the log-likelihood gain on held-out rows, a lower bound on I(X;Y) in expectation; a single estimate can exceed the true value by sampling error.",
       "strengths": "Finds dense, sparse, quadratic, pairwise and three-way dependence; stays near zero on independent data; accepts continuous, tied and categorical Y.",
@@ -180,6 +183,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Fits separate invertible additive-coupling and tail bijections inside X and Y independently, then computes exact latent Gaussian MI from canonical correlations.",
       "assumptions": "Separate invertible maps inside X and Y can turn the joint dependence into a linear Gaussian relationship.",
       "strengths": "#1 on Fixed-Width Sparsity (0.262 RMSE) and #1 on separate-shear (0.018 RMSE against 0.511 true MI).",
@@ -228,6 +234,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Fits a joint elliptical Student-t model via radial quantile matching and adds the exact shared-tail correction to Gaussian scatter MI.",
       "assumptions": "The joint vector (X, Y) shares one elliptical heavy-tail radial scale across all coordinates.",
       "strengths": "#1 on student-t-model (0.008 RMSE vs 0.393 true MI), far ahead of non-elliptical estimators.",
@@ -276,6 +285,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Computes exact Gaussian MI from regularized canonical correlations of standardized coordinates: -1/2 sum log(1 - rho_i^2).",
       "assumptions": "All dependence is linear cross-covariance between standardized blocks.",
       "strengths": "Fast, exact on dense-Gaussian (0.030 RMSE), and solid on linear projections under sparsity.",
@@ -324,6 +336,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Applies separate invertible block maps followed by a conditional affine coupling (mean and log-variance via ridge regression), then estimates MI by Monte Carlo integration.",
       "assumptions": "After within-block transforms, the conditional distribution is close to a heteroscedastic Gaussian.",
       "strengths": "Best dense-Gaussian score (0.027 RMSE) and strong on separate-shear (0.058 RMSE).",
@@ -372,6 +387,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Splits X and Y into adaptive regions along learned projection axes, fits a local Gaussian copula inside each region pair, and computes exact label plus local MI via cross-fitting.",
       "assumptions": "Dependence sits mainly along one learned projection axis per block and is locally close to a Gaussian copula.",
       "strengths": "Leads Fitted Models (0.161 RMSE) and Additive Noise (0.202 RMSE). Very accurate on label mixtures and scale-only signals with low null error.",
@@ -420,6 +438,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Uses the same adaptive regions as Partitioned Copula, then applies invertible regional tail flows before computing the exact analytical label-plus-local MI.",
       "assumptions": "Invertible maps inside each region make the local conditional distribution approximately Gaussian.",
       "strengths": "Tracks Partitioned Copula closely across Fitted Models (0.165 RMSE) and Additive Noise (0.203 RMSE), with very small null bias.",
@@ -468,6 +489,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Fits a ridge-regularized linear Gaussian conditional model in normal-score space and scores held-out log-density gain.",
       "assumptions": "Linear conditional mean and constant variance in rank-normal space.",
       "strengths": "Strong on dense linear signals (dense-Gaussian: 0.040 RMSE) without inverting a full joint covariance matrix.",
@@ -516,6 +540,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Learns disjoint regions with shallow regression trees on linear projections and computes exact discrete label MI on a held-out split.",
       "assumptions": "Most dependence is captured by coarse region co-occurrence rather than continuous correlation inside each region.",
       "strengths": "Simple, fast, very low null RMSE (0.0012 nats), and accurate on label-mixture and scale-only cases.",
@@ -564,6 +591,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Maps scalar outcome ranks through a conditional monotone cubic B-spline density using ridge projections and screened features, scored on held-out folds.",
       "assumptions": "One block is scalar and the conditional outcome density is smooth in rank space.",
       "strengths": "Best conditional-density baseline across Fitted Models (0.252 RMSE) and Additive Noise (0.207 RMSE), with near-zero null error (0.0003 nats).",
@@ -612,6 +642,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Regresses cosine-series conditional density coefficients on rank-transformed ridge projections and screened folded features, scored against a uniform marginal baseline.",
       "assumptions": "Scalar outcome with a smooth conditional density well approximated by a short cosine expansion.",
       "strengths": "Strong nonparametric scalar baseline on Fitted Models (0.264 RMSE) and Additive Noise (0.216 RMSE) with near-zero null error (0.0005 nats).",
@@ -660,6 +693,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Bins each coordinate into 2 quantile intervals and computes empirical discrete MI over occupied joint grid cells.",
       "assumptions": "Sample size N is much larger than the number of occupied histogram cells.",
       "strengths": "Useful negative control showing how naive binning breaks in high dimensions.",
@@ -708,6 +744,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Fits a 4-component joint Gaussian mixture by EM (diagonal covariance above 12 dimensions) and estimates MI by Monte Carlo draws.",
       "assumptions": "Joint distribution is well approximated by a small number of Gaussian components.",
       "strengths": "Clean null calibration (0.0003 nats) and decent accuracy on binary variance shifts (scale-only: 0.090 RMSE).",
@@ -756,6 +795,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Trains a 1-hidden-layer MLP critic (hidden=32, 16 epochs) on standardized features and evaluates the Donsker-Varadhan objective on held-out pairs.",
       "assumptions": "Critic training generalizes to held-out data without overfitting noise features.",
       "strengths": "Detects signal at smaller widths (d_x = 16 and 64) in the additive noise sweep.",
@@ -804,6 +846,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Screens individual raw and folded (|z|) normal-score features on training folds and evaluates the single strongest pair on held-out folds.",
       "assumptions": "The signal lives mainly in one individual coordinate (or its magnitude).",
       "strengths": "#1 on sparse-nonlinear (0.0035 RMSE) and exact 0.0000 null RMSE across all three suites.",
@@ -852,6 +897,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Converts each coordinate to normal scores and computes Gaussian MI from a single Ledoit-Wolf shrinkage covariance matrix.",
       "assumptions": "Dependence is captured by global rank correlation without strong shrinkage attenuation.",
       "strengths": "Safe low-dimensional default with exact 0.0000 null error.",
@@ -900,6 +948,9 @@
       "coverage_expected": 106,
       "wall_time_s": null,
       "peak_rss_mb": null,
+      "fresh_equal_suite_rmse_nats": null,
+      "fresh_delta_nats": null,
+      "fresh_seed": null,
       "summary": "Standard Kraskov-Stogbauer-Grassberger k-nearest-neighbor estimator using Chebyshev distances on rank normal scores.",
       "assumptions": "Nearest-neighbor distances reflect local density accurately (requires low ambient dimension).",
       "strengths": "Classic nonparametric baseline in low dimensions with very low null bias (0.0003 nats).",
@@ -16924,6 +16975,19 @@
         ]
       },
       {
+        "id": "cai2015",
+        "year": 2015,
+        "authors": "T. Tony Cai, Tengyuan Liang & Harrison H. Zhou",
+        "title": "Law of Log Determinant of Sample Covariance Matrix and Optimal Estimation of Differential Entropy for High-Dimensional Gaussian Distributions",
+        "venue": "Journal of Multivariate Analysis / Bartlett-Wishart Theory",
+        "category": "Analytical Fitted Model",
+        "url": "https://doi.org/10.1016/j.jmva.2015.02.003",
+        "summary": "Analyzes high-dimensional log-determinant bias of sample covariance matrices and establishes the Wishart digamma bias correction that removes finite-sample inflation from Gaussian MI.",
+        "methods_linked": [
+          "gaussian-bc"
+        ]
+      },
+      {
         "id": "ince2017",
         "year": 2017,
         "authors": "Robin A. A. Ince et al.",
@@ -16964,6 +17028,32 @@
         ]
       },
       {
+        "id": "poole2019",
+        "year": 2019,
+        "authors": "Ben Poole, Sherjil Ozair, Aaron van den Oord, Alexander A. Alemi & George Tucker",
+        "title": "On Variational Bounds of Mutual Information",
+        "venue": "ICML 2019",
+        "category": "Neural Variational",
+        "url": "https://proceedings.mlr.press/v97/poole19a.html",
+        "summary": "Unified variational lower bounds on mutual information including NWJ and the multi-sample InfoNCE / CPC bound, clarifying their bias-variance tradeoffs.",
+        "methods_linked": [
+          "infonce"
+        ]
+      },
+      {
+        "id": "mukherjee2020",
+        "year": 2020,
+        "authors": "Sudipto Mukherjee, Himanshu Asnani & Sreeram Kannan",
+        "title": "CCMI: Classifier Based Conditional Mutual Information Estimation",
+        "venue": "UAI 2019 (PMLR v115)",
+        "category": "Density Ratio / Classifier",
+        "url": "https://proceedings.mlr.press/v115/mukherjee20a.html",
+        "summary": "Estimates mutual information by training a binary classifier to distinguish joint samples from product-of-marginals samples and scoring the resulting density ratio.",
+        "methods_linked": [
+          "ccmi-gbdt"
+        ]
+      },
+      {
         "id": "mcallester2020",
         "year": 2020,
         "authors": "David McAllester & Karl Stratos",
@@ -16971,8 +17061,9 @@
         "venue": "AISTATS 2020",
         "category": "Theory",
         "url": "https://proceedings.mlr.press/v108/mcallester20a.html",
-        "summary": "Proved that distribution-free high-confidence lower bounds on MI need sample sizes exponential in MI. This shows why clear model assumptions matter.",
+        "summary": "Proved that distribution-free high-confidence lower bounds on MI need sample sizes exponential in MI, and introduced the Difference of Entropies (DoE) estimator.",
         "methods_linked": [
+          "doe",
           "ridge-copula",
           "flexcode",
           "spline-flow"
@@ -17003,6 +17094,19 @@
           "gaussian-flow",
           "joint-flow",
           "partitioned-flow"
+        ]
+      },
+      {
+        "id": "gowri2024",
+        "year": 2024,
+        "authors": "Gokul Gowri, Xiaokang Lun, Allon M. Klein & Peng Yin",
+        "title": "Approximating Mutual Information of High-Dimensional Variables Using Learned Representations",
+        "venue": "NeurIPS 2024",
+        "category": "Latent / Representation",
+        "url": "https://arxiv.org/abs/2402.07314",
+        "summary": "Learns low-dimensional latent representations of wide variables and applies nonparametric k-NN (KSG) estimation inside the compressed subspace.",
+        "methods_linked": [
+          "lmi-cca-ksg"
         ]
       },
       {
@@ -17099,19 +17203,14 @@
     ],
     "wanted_baselines": [
       {
-        "name": "InfoNCE / CPC & NWJ (Poole et al., 2019)",
-        "family": "Neural Variational",
-        "reason": "Test if lower-variance neural bounds beat the archived MINE baseline at d_x = 1,024 without large negative null bias."
-      },
-      {
         "name": "MINDE / InfoBridge (Diffusion & Bridge Matching)",
         "family": "Generative / Score-Based",
-        "reason": "Measure how score-based MI estimators handle wide tabular noise and compare their runtime cost."
+        "reason": "Measure how score-based MI estimators handle wide tabular noise and compare their GPU runtime cost."
       },
       {
-        "name": "Latent MI Approximation (LMI)",
-        "family": "Representation / Latent",
-        "reason": "Targets low-dimensional signals hidden inside more than 1,000 observed features."
+        "name": "vCLUB & SMILE (Upper & Clipped Lower Bounds)",
+        "family": "Neural Variational",
+        "reason": "Add a variational upper bound alongside clipped neural lower bounds to bracket true MI in high dimensions."
       },
       {
         "name": "PECC-MI (Projection-Error-Corrected Copula MI)",

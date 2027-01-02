@@ -67,6 +67,17 @@
       "methods_linked": ["student-t"]
     },
     {
+      "id": "cai2015",
+      "year": 2015,
+      "authors": "T. Tony Cai, Tengyuan Liang & Harrison H. Zhou",
+      "title": "Law of Log Determinant of Sample Covariance Matrix and Optimal Estimation of Differential Entropy for High-Dimensional Gaussian Distributions",
+      "venue": "Journal of Multivariate Analysis / Bartlett-Wishart Theory",
+      "category": "Analytical Fitted Model",
+      "url": "https://doi.org/10.1016/j.jmva.2015.02.003",
+      "summary": "Analyzes high-dimensional log-determinant bias of sample covariance matrices and establishes the Wishart digamma bias correction that removes finite-sample inflation from Gaussian MI.",
+      "methods_linked": ["gaussian-bc"]
+    },
+    {
       "id": "ince2017",
       "year": 2017,
       "authors": "Robin A. A. Ince et al.",
@@ -100,6 +111,28 @@
       "methods_linked": ["mine"]
     },
     {
+      "id": "poole2019",
+      "year": 2019,
+      "authors": "Ben Poole, Sherjil Ozair, Aaron van den Oord, Alexander A. Alemi & George Tucker",
+      "title": "On Variational Bounds of Mutual Information",
+      "venue": "ICML 2019",
+      "category": "Neural Variational",
+      "url": "https://proceedings.mlr.press/v97/poole19a.html",
+      "summary": "Unified variational lower bounds on mutual information including NWJ and the multi-sample InfoNCE / CPC bound, clarifying their bias-variance tradeoffs.",
+      "methods_linked": ["infonce"]
+    },
+    {
+      "id": "mukherjee2020",
+      "year": 2020,
+      "authors": "Sudipto Mukherjee, Himanshu Asnani & Sreeram Kannan",
+      "title": "CCMI: Classifier Based Conditional Mutual Information Estimation",
+      "venue": "UAI 2019 (PMLR v115)",
+      "category": "Density Ratio / Classifier",
+      "url": "https://proceedings.mlr.press/v115/mukherjee20a.html",
+      "summary": "Estimates mutual information by training a binary classifier to distinguish joint samples from product-of-marginals samples and scoring the resulting density ratio.",
+      "methods_linked": ["ccmi-gbdt"]
+    },
+    {
       "id": "mcallester2020",
       "year": 2020,
       "authors": "David McAllester & Karl Stratos",
@@ -107,8 +140,8 @@
       "venue": "AISTATS 2020",
       "category": "Theory",
       "url": "https://proceedings.mlr.press/v108/mcallester20a.html",
-      "summary": "Proved that distribution-free high-confidence lower bounds on MI need sample sizes exponential in MI. This shows why clear model assumptions matter.",
-      "methods_linked": ["ridge-copula", "flexcode", "spline-flow"]
+      "summary": "Proved that distribution-free high-confidence lower bounds on MI need sample sizes exponential in MI, and introduced the Difference of Entropies (DoE) estimator.",
+      "methods_linked": ["doe", "ridge-copula", "flexcode", "spline-flow"]
     },
     {
       "id": "czyz2023",
@@ -131,6 +164,17 @@
       "url": "https://proceedings.mlr.press/paper_files/paper/2024/hash/05a2d9ef0ae6f249737c1e4cce724a0c-Abstract-Conference.html",
       "summary": "Maps data with invertible flows into simpler latent distributions where MI is easier to compute accurately.",
       "methods_linked": ["spline-flow", "gaussian-flow", "joint-flow", "partitioned-flow"]
+    },
+    {
+      "id": "gowri2024",
+      "year": 2024,
+      "authors": "Gokul Gowri, Xiaokang Lun, Allon M. Klein & Peng Yin",
+      "title": "Approximating Mutual Information of High-Dimensional Variables Using Learned Representations",
+      "venue": "NeurIPS 2024",
+      "category": "Latent / Representation",
+      "url": "https://arxiv.org/abs/2402.07314",
+      "summary": "Learns low-dimensional latent representations of wide variables and applies nonparametric k-NN (KSG) estimation inside the compressed subspace.",
+      "methods_linked": ["lmi-cca-ksg"]
     },
     {
       "id": "foresti2026",
@@ -221,19 +265,14 @@
   ],
   "wanted_baselines": [
     {
-      "name": "InfoNCE / CPC & NWJ (Poole et al., 2019)",
-      "family": "Neural Variational",
-      "reason": "Test if lower-variance neural bounds beat the archived MINE baseline at d_x = 1,024 without large negative null bias."
-    },
-    {
       "name": "MINDE / InfoBridge (Diffusion & Bridge Matching)",
       "family": "Generative / Score-Based",
-      "reason": "Measure how score-based MI estimators handle wide tabular noise and compare their runtime cost."
+      "reason": "Measure how score-based MI estimators handle wide tabular noise and compare their GPU runtime cost."
     },
     {
-      "name": "Latent MI Approximation (LMI)",
-      "family": "Representation / Latent",
-      "reason": "Targets low-dimensional signals hidden inside more than 1,000 observed features."
+      "name": "vCLUB & SMILE (Upper & Clipped Lower Bounds)",
+      "family": "Neural Variational",
+      "reason": "Add a variational upper bound alongside clipped neural lower bounds to bracket true MI in high dimensions."
     },
     {
       "name": "PECC-MI (Projection-Error-Corrected Copula MI)",

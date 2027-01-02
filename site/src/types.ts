@@ -58,6 +58,9 @@ export interface LeaderboardEntry {
   coverage_expected: number;
   wall_time_s: number | null;
   peak_rss_mb: number | null;
+  fresh_equal_suite_rmse_nats: number | null;
+  fresh_delta_nats: number | null;
+  fresh_seed: number | null;
   summary: string;
   assumptions: string;
   strengths: string;

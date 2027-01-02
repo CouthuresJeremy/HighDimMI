@@ -103,9 +103,16 @@ def read_suite_rows(
             true_mi = float(raw["true_mi_nats"])
             mi_nats = float(raw["mi_nats"])
             error_nats = float(raw["error_nats"])
+            wall_time_s = (
+                float(raw["wall_time_s"])
+                if raw.get("wall_time_s") not in (None, "")
+                else None
+            )
 
             if not (math.isfinite(true_mi) and math.isfinite(mi_nats) and math.isfinite(error_nats)):
                 raise ValueError(f"Non-finite value in {path.name}:{line_no}")
+            if wall_time_s is not None and (not math.isfinite(wall_time_s) or wall_time_s < 0.0):
+                raise ValueError(f"Invalid wall_time_s in {path.name}:{line_no}")
             if abs((mi_nats - true_mi) - error_nats) > 1e-12:
                 raise ValueError(
                     f"Signed error mismatch in {path.name}:{line_no}: "
@@ -141,6 +148,7 @@ def read_suite_rows(
                     "true_mi_nats": true_mi,
                     "mi_nats": mi_nats,
                     "error_nats": error_nats,
+                    "wall_time_s": wall_time_s,
                 }
             )
     return rows
@@ -195,29 +203,72 @@ def read_challenges(root: Path) -> list[dict[str, Any]]:
     return challenges
 
 
-def _dataset_truths(rows: list[dict[str, Any]]) -> dict[tuple[Any, ...], float]:
-    fields = (
-        "case",
-        "replicate",
-        "seed",
-        "n_samples",
-        "x_features",
-        "y_features",
-        "informative_features",
+def _dataset_truths(
+    rows: list[dict[str, Any]], *, include_seed: bool = True
+) -> dict[tuple[Any, ...], float]:
+    fields: tuple[str, ...] = (
+        ("case", "replicate", "seed", "n_samples", "x_features", "y_features", "informative_features")
+        if include_seed
+        else ("case", "replicate", "n_samples", "x_features", "y_features", "informative_features")
     )
     return {tuple(r[f] for f in fields): r["true_mi_nats"] for r in rows}
 
 
+def _read_fresh_summary(
+    folder: Path,
+    method_id: str,
+    official: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any] | None:
+    """Validate optional fresh_results.csv and compute its Equal-Suite RMSE."""
+    fresh_path = folder / "fresh_results.csv"
+    if not fresh_path.exists():
+        return None
+    official_seeds = {
+        int(r["seed"]) + int(r["replicate"])
+        for rows in official.values()
+        for r in rows
+    }
+    suite_mses: list[float] = []
+    fresh_seeds: set[int] = set()
+    for suite in SUITE_FILES:
+        rows = read_suite_rows(suite, fresh_path, combined=True)
+        if {r["method"] for r in rows} - {method_id}:
+            raise ValueError(f"{folder.name}: fresh_results.csv names another method")
+        expected = _dataset_truths(official[suite], include_seed=False)
+        actual = _dataset_truths(rows, include_seed=False)
+        if actual.keys() != expected.keys():
+            raise ValueError(
+                f"{folder.name}: fresh_results.csv {suite} must cover all "
+                f"{len(expected)} conditions"
+            )
+        if any(abs(actual[key] - truth) > 1e-9 for key, truth in expected.items()):
+            raise ValueError(f"{folder.name}: fresh_results.csv {suite} true MI differs")
+        for r in rows:
+            s = int(r["seed"])
+            fresh_seeds.add(s)
+            if (s + int(r["replicate"])) in official_seeds or s in official_seeds:
+                raise ValueError(
+                    f"{folder.name}: fresh_results.csv seed {s} overlaps official seeds"
+                )
+        errs = [r["error_nats"] for r in rows]
+        suite_mses.append(sum(e * e for e in errs) / len(errs))
+    return {
+        "fresh_equal_suite_rmse_nats": math.sqrt(sum(suite_mses) / len(suite_mses)),
+        "fresh_seed": min(fresh_seeds) if fresh_seeds else None,
+    }
+
+
 def read_estimators(
     root: Path, official: dict[str, list[dict[str, Any]]], known_ids: set[str]
-) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
-    """Read verified estimator submissions: catalog entries, and result rows by suite.
+) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], dict[str, dict[str, Any]]]:
+    """Read verified estimator submissions: catalog entries, result rows, and fresh summaries.
 
     Results must cover the official datasets of every ranked suite. The vector-vector
-    track is optional. Pending and rejected submissions are not ranked.
+    track and fresh_results.csv are optional. Pending and rejected submissions are not ranked.
     """
     entries: list[dict[str, Any]] = []
     rows_by_suite: dict[str, list[dict[str, Any]]] = {suite: [] for suite in official}
+    fresh_by_method: dict[str, dict[str, Any]] = {}
     for path in sorted(root.glob("*/metadata.json")):
         folder = path.parent
         meta = json.loads(path.read_text(encoding="utf-8"))
@@ -252,6 +303,9 @@ def read_estimators(
             if any(abs(actual[key] - truth) > 1e-9 for key, truth in expected.items()):
                 raise ValueError(f"{folder.name}: {suite} true MI differs from the benchmark")
             rows_by_suite[suite].extend(rows)
+        fresh_summary = _read_fresh_summary(folder, meta["id"], official)
+        if fresh_summary is not None:
+            fresh_by_method[meta["id"]] = fresh_summary
         entries.append(
             {
                 "author_handle": "",
@@ -262,7 +316,7 @@ def read_estimators(
                 "code_path": f"submissions/estimators/{folder.name}/estimator.py",
             }
         )
-    return entries, rows_by_suite
+    return entries, rows_by_suite, fresh_by_method
 
 
 def build_payload() -> dict[str, Any]:
@@ -277,7 +331,7 @@ def build_payload() -> dict[str, Any]:
         suite_id: read_suite_rows(suite_id, path)
         for suite_id, path in (*SUITE_FILES.items(), ("vector-vector", VECTOR_VECTOR_FILE))
     }
-    submitted, submitted_rows = read_estimators(
+    submitted, submitted_rows, fresh_by_method = read_estimators(
         ESTIMATORS_DIR, rows_by_suite, set(method_meta)
     )
     method_meta.update((entry["id"], entry) for entry in submitted)
@@ -362,6 +416,13 @@ def build_payload() -> dict[str, Any]:
         vv_null_rmse = rmse(vv_null_errs) if vv_supported and vv_null_errs else None
         vv_null_bias = mean(vv_null_errs) if vv_supported and vv_null_errs else None
 
+        wall_times = [r["wall_time_s"] for r in m_rows if r.get("wall_time_s") is not None]
+        median_wall_time_s = round(statistics.median(wall_times), 3) if wall_times else None
+        fresh_info = fresh_by_method.get(m_id)
+        fresh_rmse = fresh_info["fresh_equal_suite_rmse_nats"] if fresh_info else None
+        fresh_delta = (fresh_rmse - equal_suite_rmse) if fresh_rmse is not None else None
+        fresh_seed = fresh_info["fresh_seed"] if fresh_info else None
+
         meta = method_meta[m_id]
         leaderboard.append(
             {
@@ -402,8 +463,11 @@ def build_payload() -> dict[str, Any]:
                 "multi_index_null_bias_nats": suite_metrics["multi-index"]["null_bias_nats"],
                 "coverage_count": len(m_rows),
                 "coverage_expected": EXPECTED_COVERAGE,
-                "wall_time_s": None,
+                "wall_time_s": median_wall_time_s,
                 "peak_rss_mb": None,
+                "fresh_equal_suite_rmse_nats": fresh_rmse,
+                "fresh_delta_nats": fresh_delta,
+                "fresh_seed": fresh_seed,
                 "summary": meta["summary"],
                 "assumptions": meta["assumptions"],
                 "strengths": meta["strengths"],
@@ -697,7 +761,7 @@ def build_payload() -> dict[str, Any]:
         "meta": {
             "benchmark_version": "0.3.0",
             "protocol_status": "Public Development Benchmark",
-            "snapshot_date": "2026-12-31",
+            "snapshot_date": "2027-01-02",
             "maintainer": "Jeremy Couthures",
             "total_evaluations": len(all_rows) + len(vector_rows),
             "core_evaluations": len(all_rows),
@@ -804,6 +868,10 @@ def main() -> int:
         "vector_vector_null_rmse_nats",
         "coverage_count",
         "coverage_expected",
+        "wall_time_s",
+        "fresh_equal_suite_rmse_nats",
+        "fresh_delta_nats",
+        "fresh_seed",
         "verification_status",
         "verified_by",
     ]
