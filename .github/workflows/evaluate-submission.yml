@@ -1,0 +1,342 @@
+name: Evaluate Estimator Submission
+
+# Maintainer-triggered parallel evaluation of an estimator submission.
+# Runs verify_submission.py first, then fans out the benchmark suites (and optional
+# fresh-seed check) across parallel runners, merges results.csv, and publishes a
+# summary artifact and optional PR comment.
+#
+# Security: only the submission folder is checked out from pr_number, so all runner
+# scripts, manifests, and package code stay pinned to this trusted branch. Jobs that
+# execute submitted estimator code have read-only permissions.
+
+on:
+  workflow_dispatch:
+    inputs:
+      submission:
+        description: "Submission slug or path (e.g. my_method or submissions/estimators/my_method)"
+        required: true
+        type: string
+      pr_number:
+        description: "Optional PR number to pull the submission from (leave empty to use the selected branch)"
+        required: false
+        default: ""
+        type: string
+      mode:
+        description: "evaluate = produce results.csv; check = reproduce saved results.csv; fresh-seed = test new draws only"
+        required: true
+        default: "evaluate"
+        type: choice
+        options:
+          - evaluate
+          - check
+          - fresh-seed
+      run_fresh_seed:
+        description: "Also run a fresh seed in parallel (used when mode is evaluate or check)"
+        required: false
+        default: true
+        type: boolean
+      fresh_seed:
+        description: "Optional fresh seed integer (leave blank to pick a random non-official seed)"
+        required: false
+        default: ""
+        type: string
+      tolerance:
+        description: "Max accepted difference in nats for check mode"
+        required: false
+        default: "1e-6"
+        type: string
+      post_pr_comment:
+        description: "Post the evaluation summary as a comment on pr_number (when set)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      submission: ${{ steps.plan.outputs.submission }}
+      slug: ${{ steps.plan.outputs.slug }}
+      pr_number: ${{ steps.plan.outputs.pr_number }}
+      fresh_seed: ${{ steps.plan.outputs.fresh_seed }}
+      tasks: ${{ steps.plan.outputs.tasks }}
+      tolerance: ${{ steps.plan.outputs.tolerance }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install HighDimMI
+        run: python -m pip install -e .
+      - name: Validate inputs and plan suite matrix
+        id: plan
+        env:
+          SUBMISSION_INPUT: ${{ inputs.submission }}
+          PR_NUMBER_INPUT: ${{ inputs.pr_number }}
+          MODE: ${{ inputs.mode }}
+          RUN_FRESH_SEED: ${{ inputs.run_fresh_seed }}
+          FRESH_SEED_INPUT: ${{ inputs.fresh_seed }}
+          TOLERANCE_INPUT: ${{ inputs.tolerance }}
+        run: |
+          python - <<'PY'
+          import json
+          import math
+          import os
+          import re
+          import shutil
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "scripts")
+          from run_submission import RANKED_SUITES, choose_fresh_seed
+
+          raw_sub = os.environ["SUBMISSION_INPUT"].strip().strip("/")
+          if "/" not in raw_sub:
+              submission = f"submissions/estimators/{raw_sub}"
+          else:
+              submission = raw_sub
+          if not re.fullmatch(r"submissions/estimators/[A-Za-z0-9][A-Za-z0-9._-]*", submission):
+              raise SystemExit(
+                  f"Invalid submission path '{submission}'. "
+                  "Expected submissions/estimators/<slug>."
+              )
+          slug = Path(submission).name
+          if ".." in slug:
+              raise SystemExit(f"Invalid submission slug '{slug}'.")
+
+          pr_number = os.environ["PR_NUMBER_INPUT"].strip()
+          if pr_number and not re.fullmatch(r"[0-9]+", pr_number):
+              raise SystemExit(f"Invalid pr_number '{pr_number}'; expected digits only.")
+
+          tolerance = float(os.environ["TOLERANCE_INPUT"].strip())
+          if not (math.isfinite(tolerance) and tolerance >= 0.0):
+              raise SystemExit(f"Invalid tolerance '{tolerance}'; expected finite float >= 0.")
+
+          if pr_number:
+              subprocess.run(
+                  ["git", "fetch", "origin", f"refs/pull/{pr_number}/head:pr-head"],
+                  check=True,
+              )
+              sub_path = Path(submission)
+              if sub_path.exists():
+                  shutil.rmtree(sub_path)
+              subprocess.run(
+                  ["git", "checkout", "pr-head", "--", submission],
+                  check=True,
+              )
+
+          sub_dir = Path(submission)
+          for required in ("metadata.json", "estimator.py"):
+              if not (sub_dir / required).is_file():
+                  raise SystemExit(f"Missing {sub_dir / required}")
+
+          mode = os.environ["MODE"]
+          if mode in ("check", "fresh-seed") and not (sub_dir / "results.csv").is_file():
+              raise SystemExit(f"Mode '{mode}' requires {sub_dir / 'results.csv'}")
+
+          meta = json.loads((sub_dir / "metadata.json").read_text(encoding="utf-8"))
+          suites = list(RANKED_SUITES)
+          if "vector-vector" in str(meta.get("supported_shapes", "")).lower():
+              suites.append("vector-vector")
+
+          want_official = mode in ("evaluate", "check")
+          want_fresh = mode == "fresh-seed" or os.environ["RUN_FRESH_SEED"].lower() == "true"
+
+          fresh_seed_str = ""
+          if want_fresh:
+              raw_seed = os.environ["FRESH_SEED_INPUT"].strip()
+              requested = -1 if raw_seed == "" else int(raw_seed)
+              fresh_seed_str = str(choose_fresh_seed(requested))
+
+          tasks = []
+          if want_official:
+              tasks.extend({"kind": "official", "suite": s} for s in suites)
+          if want_fresh:
+              tasks.extend({"kind": "fresh", "suite": s} for s in suites)
+
+          outputs = {
+              "submission": submission,
+              "slug": slug,
+              "pr_number": pr_number,
+              "fresh_seed": fresh_seed_str,
+              "tasks": json.dumps(tasks),
+              "tolerance": str(tolerance),
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              for key, val in outputs.items():
+                  fh.write(f"{key}={val}\n")
+
+          print(f"Submission: {submission}")
+          print(f"Mode: {mode} | Fresh seed: {fresh_seed_str or 'disabled'}")
+          print(f"Planned {len(tasks)} parallel tasks: {tasks}")
+          PY
+
+  verify:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      SUBMISSION: ${{ needs.prepare.outputs.submission }}
+      PR_NUMBER: ${{ needs.prepare.outputs.pr_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch submission from PR
+        if: env.PR_NUMBER != ''
+        run: |
+          git fetch origin "refs/pull/${PR_NUMBER}/head:pr-head"
+          rm -rf -- "${SUBMISSION}"
+          git checkout pr-head -- "${SUBMISSION}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install HighDimMI and submission requirements
+        run: |
+          python -m pip install -e .
+          if [ -f "${SUBMISSION}/requirements.txt" ]; then
+            python -m pip install -r "${SUBMISSION}/requirements.txt"
+          fi
+      - name: Verify estimator contract and null calibration
+        run: python scripts/verify_submission.py "${SUBMISSION}"
+
+  run-suite:
+    name: "${{ matrix.task.kind }} / ${{ matrix.task.suite }}"
+    needs: [prepare, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ${{ fromJSON(needs.prepare.outputs.tasks) }}
+    env:
+      SUBMISSION: ${{ needs.prepare.outputs.submission }}
+      PR_NUMBER: ${{ needs.prepare.outputs.pr_number }}
+      TASK_KIND: ${{ matrix.task.kind }}
+      SUITE: ${{ matrix.task.suite }}
+      FRESH_SEED: ${{ needs.prepare.outputs.fresh_seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch submission from PR
+        if: env.PR_NUMBER != ''
+        run: |
+          git fetch origin "refs/pull/${PR_NUMBER}/head:pr-head"
+          rm -rf -- "${SUBMISSION}"
+          git checkout pr-head -- "${SUBMISSION}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install HighDimMI and submission requirements
+        run: |
+          python -m pip install -e .
+          if [ -f "${SUBMISSION}/requirements.txt" ]; then
+            python -m pip install -r "${SUBMISSION}/requirements.txt"
+          fi
+      - name: Run suite evaluation
+        run: |
+          mkdir -p suite-out
+          if [ "${TASK_KIND}" = "official" ]; then
+            python scripts/run_submission.py "${SUBMISSION}" \
+              --suites "${SUITE}" \
+              --output "suite-out/official-${SUITE}.csv"
+          else
+            python scripts/run_submission.py "${SUBMISSION}" \
+              --suites "${SUITE}" \
+              --fresh-seed "${FRESH_SEED}" \
+              --output "suite-out/fresh-${SUITE}.csv"
+          fi
+      - name: Upload per-suite CSV
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-${{ matrix.task.kind }}-${{ matrix.task.suite }}
+          path: suite-out/*.csv
+          retention-days: 7
+
+  report:
+    needs: [prepare, run-suite]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      SUBMISSION: ${{ needs.prepare.outputs.submission }}
+      PR_NUMBER: ${{ needs.prepare.outputs.pr_number }}
+      MODE: ${{ inputs.mode }}
+      FRESH_SEED: ${{ needs.prepare.outputs.fresh_seed }}
+      TOLERANCE: ${{ needs.prepare.outputs.tolerance }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch submission metadata from PR (never executes estimator.py)
+        if: env.PR_NUMBER != ''
+        run: |
+          git fetch origin "refs/pull/${PR_NUMBER}/head:pr-head"
+          rm -rf -- "${SUBMISSION}"
+          git checkout pr-head -- "${SUBMISSION}/metadata.json"
+          if git cat-file -e "pr-head:${SUBMISSION}/results.csv" 2>/dev/null; then
+            git checkout pr-head -- "${SUBMISSION}/results.csv"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install HighDimMI
+        run: python -m pip install -e .
+      - name: Download per-suite CSVs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: suite-*
+          merge-multiple: true
+          path: downloaded
+      - name: Merge results and build evaluation summary
+        id: summarize
+        run: |
+          shopt -s nullglob
+          mkdir -p downloaded/official downloaded/fresh out
+          for f in downloaded/official-*.csv; do mv "$f" downloaded/official/; done
+          for f in downloaded/fresh-*.csv; do mv "$f" downloaded/fresh/; done
+
+          args=(
+            --submission "${SUBMISSION}"
+            --mode "${MODE}"
+            --official-dir downloaded/official
+            --fresh-dir downloaded/fresh
+            --tolerance "${TOLERANCE}"
+            --merged-output out/results.csv
+            --merged-fresh-output out/fresh-results.csv
+            --report-output out/evaluation-report.md
+            --run-url "${RUN_URL}"
+          )
+          if [ -n "${FRESH_SEED}" ]; then
+            args+=(--fresh-seed "${FRESH_SEED}")
+          fi
+
+          set +e
+          python scripts/summarize_submission_run.py "${args[@]}"
+          status=$?
+          set -e
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
+          cat out/evaluation-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload merged results and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-${{ needs.prepare.outputs.slug }}
+          path: out/
+          retention-days: 30
+      - name: Post summary comment on PR
+        if: needs.prepare.outputs.pr_number != '' && inputs.post_pr_comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${PR_NUMBER}" --body-file out/evaluation-report.md
+      - name: Fail if check found differences
+        if: steps.summarize.outputs.status != '0'
+        env:
+          STATUS: ${{ steps.summarize.outputs.status }}
+        run: exit "${STATUS}"

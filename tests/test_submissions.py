@@ -26,6 +26,7 @@ def _load_script(name):
 VERIFIER = _load_script("verify_submission")
 SITE_DATA = _load_script("build_site_data")
 RUNNER = _load_script("run_submission")
+SUMMARIZER = _load_script("summarize_submission_run")
 
 
 def _verify(path):
@@ -198,6 +199,84 @@ class SubmissionRunTests(unittest.TestCase):
                 RUNNER.choose_fresh_seed(seed)
         self.assertEqual(RUNNER.choose_fresh_seed(43), 43)
         self.assertGreaterEqual(RUNNER.choose_fresh_seed(-1), 1_000)
+
+    def test_output_flag_and_parallel_summary_report(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            copy = root / "estimator"
+            shutil.copytree(ESTIMATOR_TEMPLATE, copy)
+            official_dir = root / "official"
+            fresh_dir = root / "fresh"
+            out_dir = root / "out"
+
+            # Fresh-seed with --output works even before results.csv exists.
+            self.assertEqual(
+                self.run_main(copy, "--fresh-seed", "900", "--output", str(fresh_dir / "f.csv"))[0],
+                0,
+            )
+            self.assertFalse((copy / "results.csv").exists())
+
+            # Official run with --output writes only to the requested file.
+            self.assertEqual(
+                self.run_main(copy, "--output", str(official_dir / "o.csv"))[0],
+                0,
+            )
+            self.assertFalse((copy / "results.csv").exists())
+
+            argv = [
+                "summarize_submission_run.py",
+                "--submission",
+                str(copy),
+                "--mode",
+                "evaluate",
+                "--official-dir",
+                str(official_dir),
+                "--fresh-dir",
+                str(fresh_dir),
+                "--fresh-seed",
+                "900",
+                "--merged-output",
+                str(out_dir / "results.csv"),
+                "--merged-fresh-output",
+                str(out_dir / "fresh-results.csv"),
+                "--report-output",
+                str(out_dir / "report.md"),
+            ]
+            with patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                code = SUMMARIZER.main()
+            self.assertEqual(code, 0)
+            self.assertTrue((out_dir / "results.csv").is_file())
+            self.assertTrue((out_dir / "fresh-results.csv").is_file())
+            report = (out_dir / "report.md").read_text(encoding="utf-8")
+            self.assertIn("`fitted-models`", report)
+            self.assertIn("Fresh-Seed Generalization Check (seed `900`)", report)
+
+            # Check mode detects an altered saved estimate and still writes the report.
+            shutil.copyfile(out_dir / "results.csv", copy / "results.csv")
+            with (copy / "results.csv").open(encoding="utf-8", newline="") as fh:
+                saved_rows = list(csv.DictReader(fh))
+            saved_rows[0]["mi_nats"] = str(float(saved_rows[0]["mi_nats"]) + 0.25)
+            RUNNER.write_rows(copy / "results.csv", saved_rows)
+
+            check_argv = [
+                "summarize_submission_run.py",
+                "--submission",
+                str(copy),
+                "--mode",
+                "check",
+                "--official-dir",
+                str(official_dir),
+                "--tolerance",
+                "1e-6",
+                "--report-output",
+                str(out_dir / "check-report.md"),
+            ]
+            with patch("sys.argv", check_argv), contextlib.redirect_stdout(io.StringIO()):
+                check_code = SUMMARIZER.main()
+            self.assertEqual(check_code, 1)
+            check_report = (out_dir / "check-report.md").read_text(encoding="utf-8")
+            self.assertIn("**FAIL**", check_report)
+            self.assertIn("[DIFF]", check_report)
 
 
 class EstimatorRankingTests(unittest.TestCase):

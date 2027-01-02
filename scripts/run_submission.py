@@ -35,8 +35,31 @@ from verify_submission import load_module  # noqa: E402
 
 MANIFEST = ROOT / "benchmarks" / "dataset-manifest.csv"
 RANKED_SUITES = ("fitted-models", "multi-index", "additive-noise", "fixed-width")
+SUITE_ORDER = (*RANKED_SUITES, "vector-vector")
 KEY = ("suite", "case", "replicate", "seed", "x_features", "informative_features")
 REPLICATES = 2
+
+
+def write_rows(path: Path, rows: list[dict[str, Any]]) -> None:
+    """Write result rows to a CSV file, creating parent directories if needed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=rows[0].keys(), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def find_differences(
+    saved: list[dict[str, Any]], rerun: list[dict[str, Any]], tolerance: float
+) -> list[tuple[dict[str, Any], float | None]]:
+    """Return rerun rows whose estimate differs from saved results beyond tolerance."""
+    recorded = {_key(row): float(row["mi_nats"]) for row in saved}
+    differing: list[tuple[dict[str, Any], float | None]] = []
+    for row in rerun:
+        prev = recorded.get(_key(row))
+        if prev is None or not abs(prev - float(row["mi_nats"])) <= tolerance:
+            differing.append((row, prev))
+    return differing
 
 
 def suite_results(
@@ -170,6 +193,13 @@ def main() -> int:
         default=1e-6,
         help="Largest accepted difference in nats for --check (default: 1e-6).",
     )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Write generated rows to this CSV path instead of updating results.csv. "
+        "With --fresh-seed, results.csv is not required when --output is set.",
+    )
     args = parser.parse_args()
 
     meta = json.loads((args.path / "metadata.json").read_text(encoding="utf-8"))
@@ -180,7 +210,8 @@ def main() -> int:
     ]
     results_path = args.path / "results.csv"
     fresh_seed = None if args.fresh_seed is None else choose_fresh_seed(args.fresh_seed)
-    if (args.check or fresh_seed is not None) and not results_path.exists():
+    needs_saved = args.check or (fresh_seed is not None and args.output is None)
+    if needs_saved and not results_path.exists():
         raise FileNotFoundError(f"Missing {results_path}")
     if fresh_seed is not None:
         print(f"Fresh seed: {fresh_seed}")
@@ -203,28 +234,32 @@ def main() -> int:
         with results_path.open(encoding="utf-8", newline="") as file:
             saved = list(csv.DictReader(file))
     if fresh_seed is not None:
-        print(compare_fresh(saved, rows))
+        if args.output is not None:
+            write_rows(args.output, rows)
+            print(f"[OK] Wrote {len(rows)} fresh-seed results to {args.output}")
+        if saved and set(suites) <= {row["suite"] for row in saved}:
+            print(compare_fresh(saved, rows))
         return 0
     if args.check:
-        recorded = {_key(row): float(row["mi_nats"]) for row in saved}
-        differing = [
-            row
-            for row in rows
-            if not abs(recorded.get(_key(row), math.inf) - row["mi_nats"]) <= args.tolerance
-        ]
-        for row in differing:
+        if args.output is not None:
+            write_rows(args.output, rows)
+            print(f"[OK] Wrote {len(rows)} rerun results to {args.output}")
+        differing = find_differences(saved, rows, args.tolerance)
+        for row, prev in differing:
             print(
-                f"[DIFF] {'/'.join(_key(row))}: saved {recorded.get(_key(row), 'nothing')}, "
+                f"[DIFF] {'/'.join(_key(row))}: saved {'nothing' if prev is None else prev}, "
                 f"rerun {row['mi_nats']}"
             )
         print(f"{len(rows) - len(differing)}/{len(rows)} results reproduced.")
         return 1 if differing else 0
 
+    if args.output is not None:
+        write_rows(args.output, rows)
+        print(f"[OK] Wrote {len(rows)} results to {args.output}")
+        return 0
+
     rows = [row for row in saved if row["suite"] not in suites] + rows
-    with results_path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=rows[0].keys(), lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    write_rows(results_path, rows)
     print(f"[OK] Wrote {len(rows)} results to {results_path}")
     return 0
 

@@ -45,12 +45,13 @@ Inspect `site/src/generated/benchmark-data.json` or `benchmarks/fitted-models.md
    - invents information from a three-level `Y`. Raising `ValueError` for tied outcomes is fine.
 
    If a null bias is a documented property of a literature baseline, declare it as `known_null_bias_nats` in `metadata.json`.
-4. Run the official datasets and write `results.csv`. Each dataset is checked against the manifest first:
+4. *(Optional)* Run the official datasets locally and write `results.csv`. Each dataset is checked against the manifest first:
    ```bash
    python scripts/run_submission.py submissions/estimators/<your_slug>
    python scripts/run_submission.py submissions/estimators/<your_slug> --check        # rerun and compare
    python scripts/run_submission.py submissions/estimators/<your_slug> --fresh-seed   # errors on new draws
    ```
+   **You do not need to run this step before opening a PR** (unless your method needs a GPU or you want local diagnostics): after reviewing your code, the maintainer can run all suites plus a fresh-seed check in parallel on GitHub Actions (`Evaluate Estimator Submission`) and commit the resulting `results.csv`.
    Fill in `year`, `strengths`, and `limitations` in `metadata.json`. The official draws are public, so a method can be tuned to them by accident. If you looked at them while developing, say so in your README, and report the `--fresh-seed` comparison. As a guide, on seed 2027 the overall score of `gaussian` moved by less than `0.001` nats and that of `partitioned-copula` by `0.010`, mostly from `high-mi-channel`.
 5. Check repository data integrity:
    ```bash

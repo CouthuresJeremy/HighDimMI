@@ -18,15 +18,16 @@ cp -r submissions/templates/estimator_template submissions/estimators/my_method
 # 4. Run the local verifier (add --quick to skip the full-size null check)
 python scripts/verify_submission.py submissions/estimators/my_method
 
-# 5. Run the 106 official datasets and write results.csv
-python scripts/run_submission.py submissions/estimators/my_method
+# 5. (Optional) Run the 106 official datasets locally — otherwise the maintainer
+#    can run them on GitHub Actions after reviewing your PR
+# python scripts/run_submission.py submissions/estimators/my_method
 
 # 6. Commit, push to your fork, and open a Pull Request on GitHub`;
 
 const AGENT_PROMPT = `Clone https://github.com/CouthuresJeremy/HighDimMI and read AGENTS.md.
 Look at the hardest cases in site/src/generated/benchmark-data.json (separate-shear, local-copulas, rare-labels, and fixed-width with k=16 to 1024 at d_x=1024).
 Write a general-purpose MI estimator (no hard-coded test detection) in submissions/estimators/<slug>/ implementing estimate_mi(x, y, *, seed=0) -> float.
-Run \`python scripts/verify_submission.py submissions/estimators/<slug>\` and \`python scripts/run_submission.py submissions/estimators/<slug>\`, report null calibration and per-case errors, and prepare a clean Pull Request.`;
+Run \`python scripts/verify_submission.py submissions/estimators/<slug>\` (running \`run_submission.py\` locally is optional — the maintainer can run the full 106 datasets and fresh-seed check on GitHub Actions after review), and prepare a clean Pull Request.`;
 
 export function SubmitPage() {
   const [copied, setCopied] = useState<string | null>(null);
@@ -69,13 +70,13 @@ export function SubmitPage() {
           },
           {
             step: "Step 3",
-            title: "Check and Run",
-            desc: "verify_submission.py tests row order, tied outcomes, and null calibration. run_submission.py writes your results.csv.",
+            title: "Run Quick Checks",
+            desc: "verify_submission.py tests row order, tied outcomes, and null calibration. Running the full 106 datasets locally is optional.",
           },
           {
             step: "Step 4",
             title: "Open a Pull Request",
-            desc: "GitHub Actions validates your PR. Once Jeremy verifies it and merges, the website updates automatically.",
+            desc: "GitHub Actions validates your PR. After code review, Jeremy runs the full benchmark + fresh-seed check on GitHub and merges.",
           },
         ].map((item) => (
           <div key={item.step} className="surface-card rounded-xl p-4 space-y-1.5">
@@ -135,7 +136,11 @@ export function SubmitPage() {
           <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)] list-disc pl-4">
             <li>Use only the arrays x and y. Never read case names or true MI.</li>
             <li>Keep signed outputs (do not artificially clip negative held-out scores to zero).</li>
-            <li>Cover all 106 dataset-replicate pairs across the four wide suites to be ranked.</li>
+            <li>
+              No need to run all 106 datasets locally unless you want to (or need a GPU): the
+              maintainer can run all four suites in parallel on GitHub Actions after reviewing your
+              PR.
+            </li>
             <li>Add your name or GitHub handle, assumptions, and paper link in metadata.json.</li>
           </ul>
         </div>
