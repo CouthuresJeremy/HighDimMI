@@ -1,0 +1,23 @@
+{
+  "id": "compress-then-score",
+  "name": "Compress-then-Score",
+  "author": "Jeremy Couthures, Anthony Couthures",
+  "author_handle": "",
+  "affiliation": "",
+  "year": 2027,
+  "family": "Variational / Sufficient Dimension Reduction",
+  "origin": "Community Submission (AI-assisted)",
+  "supported_shapes": "Vector-scalar",
+  "rank_invariant": true,
+  "summary": "Compresses X into a few learned numbers T(X), then scores, on rows not used to learn them, how much better Y is predicted when T(X) is known. That gain is a lower bound on the mutual information. Formerly called Cross-Fitted Sufficient Summary (sufficient-summary-cf).",
+  "assumptions": "Mutual information is invariant under the componentwise monotone (normal-score) transform applied first. Tied values of Y are spread at random within their rank interval, which leaves the mutual information unchanged. The estimate is the log-likelihood gain on held-out rows, a lower bound on I(X;Y) in expectation; a single estimate can exceed the true value by sampling error.",
+  "strengths": "Finds dense, sparse, quadratic, pairwise and three-way dependence; stays near zero on independent data; accepts continuous, tied and categorical Y.",
+  "limitations": "A lower bound: it underestimates when the relevant directions cannot be located at this sample size (radial-8, digits-4, dense wrapped-von-mises). Misses dependence confined to about 1% of rows (rare-labels). Three-way dependence is searched only when orders 1 and 2 explain less than 0.02 nats, so a three-way part mixed with a stronger simple signal is missed. Only the first principal component of a multi-column Y is used.",
+  "known_null_bias_nats": null,
+  "paper_url": "",
+  "repo_url": "",
+  "version": "2.1.0",
+  "status": "pending",
+  "verified_by": null,
+  "verified_at": null
+}
