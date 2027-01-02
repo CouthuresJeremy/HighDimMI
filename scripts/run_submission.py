@@ -32,11 +32,10 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 from highdimmi._benchmark_data import dataset_rows  # noqa: E402
 from highdimmi.benchmark_manifest import RESULT_SUITES, verify_manifest  # noqa: E402
 from verify_submission import load_module  # noqa: E402
+from rankings import RANKED_SUITES, RANKINGS, SUITE_ORDER, selected_suites  # noqa: E402
 
 MANIFEST = ROOT / "benchmarks" / "dataset-manifest.csv"
-RANKED_SUITES = ("fitted-models", "multi-index", "additive-noise", "fixed-width")
-SUITE_ORDER = (*RANKED_SUITES, "vector-vector")
-KEY = ("suite", "case", "replicate", "seed", "x_features", "informative_features")
+KEY = ("suite", "case", "replicate", "seed", "x_features", "y_features", "informative_features")
 REPLICATES = 2
 
 
@@ -145,10 +144,12 @@ def compare_fresh(saved: list[dict[str, Any]], fresh: list[dict[str, Any]]) -> s
     pairs = {s: (_rmse(official_suites[s,]), _rmse(fresh_suites[s,])) for s in suites}
     for suite, pair in pairs.items():
         add(suite, *pair)
-    if set(RANKED_SUITES) <= set(suites):
-        ranked = [pairs[suite] for suite in RANKED_SUITES]
+    for ranking, members in RANKINGS.items():
+        if len(members) == 1 or not set(members) <= set(suites):
+            continue
+        ranked = [pairs[suite] for suite in members]
         add(
-            "overall leaderboard score",
+            f"{ranking} leaderboard score",
             *(math.sqrt(sum(v * v for v in side) / len(side)) for side in zip(*ranked)),
         )
     condition = ("suite", "case", "x_features", "informative_features")
@@ -167,12 +168,16 @@ def compare_fresh(saved: list[dict[str, Any]], fresh: list[dict[str, Any]]) -> s
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("path", type=Path, help="Path to an estimator submission directory.")
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
+        "--rankings", nargs="+", choices=tuple(RANKINGS),
+        help="Run complete rankings. Defaults to the rankings in metadata.json.",
+    )
+    selection.add_argument(
         "--suites",
         nargs="+",
         choices=tuple(RESULT_SUITES),
-        help="Suites to run. Default: the four ranked suites, plus vector-vector if "
-        "supported_shapes in metadata.json includes it. Other saved suites are kept.",
+        help="Run individual suites for diagnostics or parallel evaluation.",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
@@ -203,11 +208,14 @@ def main() -> int:
     args = parser.parse_args()
 
     meta = json.loads((args.path / "metadata.json").read_text(encoding="utf-8"))
+    suites = args.suites or selected_suites(
+        {**meta, "rankings": args.rankings} if args.rankings else meta
+    )
+    if len(set(suites)) != len(suites):
+        parser.error("Select each suite only once.")
+    if "rankings" in meta and not set(suites) <= set(selected_suites(meta)):
+        parser.error("Requested suites must belong to rankings selected in metadata.json.")
     module = load_module(args.path / "estimator.py", f"submission_{meta['id']}")
-    suites = args.suites or [
-        *RANKED_SUITES,
-        *(["vector-vector"] if "vector-vector" in meta["supported_shapes"].lower() else []),
-    ]
     results_path = args.path / "results.csv"
     fresh_seed = None if args.fresh_seed is None else choose_fresh_seed(args.fresh_seed)
     needs_saved = args.check or (fresh_seed is not None and args.output is None)

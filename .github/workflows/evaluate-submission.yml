@@ -94,7 +94,7 @@ jobs:
           from pathlib import Path
 
           sys.path.insert(0, "scripts")
-          from run_submission import RANKED_SUITES, choose_fresh_seed
+          from run_submission import selected_suites, choose_fresh_seed
 
           raw_sub = os.environ["SUBMISSION_INPUT"].strip().strip("/")
           if "/" not in raw_sub:
@@ -141,9 +141,7 @@ jobs:
               raise SystemExit(f"Mode '{mode}' requires {sub_dir / 'results.csv'}")
 
           meta = json.loads((sub_dir / "metadata.json").read_text(encoding="utf-8"))
-          suites = list(RANKED_SUITES)
-          if "vector-vector" in str(meta.get("supported_shapes", "")).lower():
-              suites.append("vector-vector")
+          suites = selected_suites(meta)
 
           want_official = mode in ("evaluate", "check")
           want_fresh = mode == "fresh-seed" or os.environ["RUN_FRESH_SEED"].lower() == "true"

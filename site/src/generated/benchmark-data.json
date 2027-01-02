@@ -4,17 +4,18 @@
     "protocol_status": "Public Development Benchmark",
     "snapshot_date": "2027-01-02",
     "maintainer": "Jeremy Couthures",
-    "total_evaluations": 2010,
+    "total_evaluations": 2130,
+    "low_dim_evaluations": 120,
     "core_evaluations": 1802,
     "vector_vector_evaluations": 208,
     "method_count": 17,
     "vector_method_count": 13,
-    "suite_count": 5,
+    "suite_count": 9,
     "replicates_per_condition": 2,
     "coverage_expected": 106,
     "vector_coverage_expected": 16,
     "manifest": {
-      "total_datasets": 274,
+      "total_datasets": 394,
       "by_suite": {
         "benchmark": 144,
         "benchmark-scalar": 8,
@@ -22,7 +23,11 @@
         "benchmark-noise-fixed": 38,
         "benchmark-models": 18,
         "benchmark-multi-index": 18,
-        "benchmark-vector-vector": 16
+        "benchmark-vector-vector": 16,
+        "benchmark-vector-independent": 12,
+        "benchmark-vector-single": 36,
+        "benchmark-vector-distributed": 36,
+        "benchmark-vector-redundant": 36
       },
       "models_rep0_hashes": [
         {
@@ -960,6 +965,506 @@
       "rank": 17
     }
   ],
+  "low_dim_leaderboard": [
+    {
+      "method": "gaussian",
+      "name": "Multivariate Gaussian",
+      "author": "Shannon (1948)",
+      "coverage_count": 120,
+      "equal_suite_rmse_nats": 0.4705509531717143,
+      "geom_mean_rmse_nats": 0.3822881353530571,
+      "max_suite_rmse_nats": 0.5510432097628974,
+      "suite_rmse_nats": {
+        "independent": 0.13805822278041546,
+        "single": 0.5493715369346279,
+        "distributed": 0.5110332871998035,
+        "redundant": 0.5510432097628974
+      },
+      "cases": [
+        {
+          "pattern": "independent",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": 0.052655958644666254,
+          "rmse_nats": 0.05265597245680118
+        },
+        {
+          "pattern": "independent",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": 0.05263515134576875,
+          "rmse_nats": 0.05263523405550266
+        },
+        {
+          "pattern": "independent",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": 0.10551361929572144,
+          "rmse_nats": 0.10552153975229356
+        },
+        {
+          "pattern": "independent",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": 0.10555064953566815,
+          "rmse_nats": 0.10555915875682353
+        },
+        {
+          "pattern": "independent",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": 0.20802232633335782,
+          "rmse_nats": 0.20802483416197523
+        },
+        {
+          "pattern": "independent",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": 0.20800097928407663,
+          "rmse_nats": 0.20800349753552602
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.10318996304452804,
+          "rmse_nats": 0.0532192786642648
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.06286868065186887,
+          "rmse_nats": 0.012872925315500579
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.5512941892706593,
+          "rmse_nats": 0.05147556815660537
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.11665447153847688,
+          "rmse_nats": 0.383349681338999
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.5342668332596703,
+          "rmse_nats": 0.034636255387994856
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.15152307467192513,
+          "rmse_nats": 1.3484830778583126
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.1565219546160999,
+          "rmse_nats": 0.10653188429240293
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.11491212069366893,
+          "rmse_nats": 0.0649361716013539
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.6074777480032985,
+          "rmse_nats": 0.10750143385064707
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.1681170740003317,
+          "rmse_nats": 0.3319121763658541
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.5914901777667798,
+          "rmse_nats": 0.0915342901565884
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.20322649920962366,
+          "rmse_nats": 1.2967887379060552
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.2588129980732359,
+          "rmse_nats": 0.2088130134124077
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.2167835960662528,
+          "rmse_nats": 0.16678456731500277
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.71068920730549,
+          "rmse_nats": 0.210691583764673
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.2710804659161131,
+          "rmse_nats": 0.22894086850278866
+        },
+        {
+          "pattern": "single",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.6929726749409706,
+          "rmse_nats": 0.19297694528295975
+        },
+        {
+          "pattern": "single",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.30520154733285026,
+          "rmse_nats": 1.1948054459209567
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.1030349425470233,
+          "rmse_nats": 0.0530378724225705
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.06310013738518122,
+          "rmse_nats": 0.01316823498405077
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.5495093023593463,
+          "rmse_nats": 0.04951782205865099
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.12849118513810898,
+          "rmse_nats": 0.371513271203635
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.5433359330819467,
+          "rmse_nats": 0.04350991530080881
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.20768060308672004,
+          "rmse_nats": 1.292322084234317
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.1583173394747231,
+          "rmse_nats": 0.10831929056941081
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.11583371587935773,
+          "rmse_nats": 0.06583378510048558
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.6090341538354059,
+          "rmse_nats": 0.10919716857089634
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.1880473759037939,
+          "rmse_nats": 0.3119711648765087
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.6050742257371067,
+          "rmse_nats": 0.10569985426049705
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.30612853429594905,
+          "rmse_nats": 1.1938912483248627
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.26256710627388424,
+          "rmse_nats": 0.21256903820958373
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.21976858693784057,
+          "rmse_nats": 0.16978315801508045
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.717304767510716,
+          "rmse_nats": 0.21730478987664917
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.29767036424631554,
+          "rmse_nats": 0.20236857111577677
+        },
+        {
+          "pattern": "distributed",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.7189469227498846,
+          "rmse_nats": 0.21894770834453947
+        },
+        {
+          "pattern": "distributed",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.4448584483923256,
+          "rmse_nats": 1.055153999230752
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.10598863705859005,
+          "rmse_nats": 0.056214896630463175
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.0632922033433086,
+          "rmse_nats": 0.013547781724480248
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.5548749287869333,
+          "rmse_nats": 0.0555679377192576
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.1147198679031528,
+          "rmse_nats": 0.3852854986199462
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 2,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.5331070658595853,
+          "rmse_nats": 0.03400349630975391
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 2,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.14587047174942186,
+          "rmse_nats": 1.354130168688303
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.15143888648347922,
+          "rmse_nats": 0.10147535967351737
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.11130117083980345,
+          "rmse_nats": 0.061302284211790424
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.5962118450401899,
+          "rmse_nats": 0.096695896519148
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.1623679660849981,
+          "rmse_nats": 0.33763367414534123
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 4,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.5774781288320068,
+          "rmse_nats": 0.07832953087365735
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 4,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.1956478329976069,
+          "rmse_nats": 1.304352747187369
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.26158061714155134,
+          "rmse_nats": 0.2115828301952828
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 0.05,
+          "mean_mi_nats": 0.2211296371036462,
+          "rmse_nats": 0.17113474594807707
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.7062994939744183,
+          "rmse_nats": 0.20629981777647685
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 0.5,
+          "mean_mi_nats": 0.27168957322556286,
+          "rmse_nats": 0.22831232640044993
+        },
+        {
+          "pattern": "redundant",
+          "family": "gaussian",
+          "width": 8,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 1.6878303734078344,
+          "rmse_nats": 0.1878304956513049
+        },
+        {
+          "pattern": "redundant",
+          "family": "shear",
+          "width": 8,
+          "true_mi_nats": 1.5,
+          "mean_mi_nats": 0.3053968888685195,
+          "rmse_nats": 1.1946044457117804
+        }
+      ]
+    }
+  ],
+  "vector_only": [],
   "historical_points": [
     {
       "year": 1948,

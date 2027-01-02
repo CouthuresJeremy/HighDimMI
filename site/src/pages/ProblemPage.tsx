@@ -90,15 +90,16 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
           </p>
           <MathTex block latex="U(Y \mid X) = \frac{I(X; Y)}{H(Y)} \in [0, 1]" />
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-            Because entropy satisfies <MathTex latex="H(X) = I(X; X)" /> (and{" "}
-            <MathTex latex="H(Y) = I(Y; Y)" />), improving mutual information estimation is enough to
-            improve proficiency estimation as well.
+            For a discrete outcome with positive finite entropy, this is the fraction of outcome
+            uncertainty explained by X. For the planned proficiency benchmark, each continuous
+            outcome coordinate will be grouped into quartiles. The denominator will use the joint
+            entropy of the resulting vector.
           </p>
           <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
             For a <strong>continuous</strong> variable <MathTex latex="Y" />, dividing by
             differential entropy <MathTex latex="h(Y)" /> does not work because{" "}
-            <MathTex latex="h(Y)" /> can be negative or zero and depends on units. The clean
-            continuous version is <strong>Linfoot&apos;s informational correlation</strong> (1957),
+            <MathTex latex="h(Y)" /> can be negative or zero and depends on units. The site also
+            offers <strong>Linfoot&apos;s informational correlation</strong> (1957),
             which stays in <MathTex latex="[0, 1]" />, stays invariant to invertible transforms, and
             matches <MathTex latex="|\rho|" /> for Gaussian pairs:
           </p>
@@ -204,7 +205,7 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
               Always-Visible Null Check
             </div>
             <p className="leading-relaxed">
-              Every suite includes an <MathTex latex="I = 0" /> control. Showing{" "}
+              Each ranking includes an <MathTex latex="I = 0" /> control. Showing{" "}
               <strong>Null RMSE</strong> right next to the main score catches false positives from
               wide histograms or overfit neural critics immediately.
             </p>
@@ -215,8 +216,8 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
             </div>
             <p className="leading-relaxed">
               Held-out estimators can return negative values. We keep the exact signed numbers
-              rather than clipping at zero. Ranked methods must run all{" "}
-              <span className="font-mono-num">106/106</span> matched datasets.
+              rather than clipping at zero. Ranked methods must run every matched dataset in
+              each ranking they enter.
             </p>
           </div>
         </div>
@@ -226,13 +227,15 @@ export function ProblemPage({ data, unit }: ProblemPageProps) {
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="font-editorial text-2xl font-semibold">
-            4. The Five Benchmark Suites and Ground-Truth Formulas
+            4. Benchmark Suites and Ground-Truth Formulas
           </h2>
           <p className="text-sm text-[var(--ink-secondary)]">
             Every estimator receives the same seeded arrays, checked against recorded dataset
             fingerprints. The first four suites form the core vector-scalar ranking (
             {data.meta.method_count} methods); the fifth is a dedicated vector-vector track (
-            {data.meta.vector_method_count} vector-capable methods).
+            {data.meta.vector_method_count} vector-capable methods). The separate ranking for
+            2, 4 and 8 outcomes uses four equally weighted suites across 120 runs. Each Gaussian
+            channel has a matched nonlinear predictor shear with identical population MI.
           </p>
         </div>
 

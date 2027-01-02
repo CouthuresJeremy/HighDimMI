@@ -22,6 +22,9 @@ from typing import Any
 
 import numpy as np
 
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "src"), str(Path(__file__).resolve().parent)]
+from rankings import selected_rankings  # noqa: E402
+
 REQUIRED_ESTIMATOR_META = {
     "id",
     "name",
@@ -80,6 +83,17 @@ def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
     if meta["status"] not in ALLOWED_STATUSES:
         raise ValueError(f"Invalid status '{meta['status']}'; expected one of {ALLOWED_STATUSES}")
 
+    rankings = selected_rankings(meta)
+    if "rankings" in meta and (sub_dir / "results.csv").exists():
+        from build_site_data import official_rows, verify_results
+
+        verify_results(sub_dir, meta, official_rows())
+    if "vector-scalar" in rankings:
+        width = 1
+    elif "vector-low-dim" in rankings:
+        width = 4
+    else:
+        width = 16
     mod = load_module(est_path, f"submission_{meta['id']}")
     if not hasattr(mod, "estimate_mi") or not callable(mod.estimate_mi):
         raise AttributeError("estimator.py must expose a callable estimate_mi(x, y, *, seed=0)")
@@ -122,16 +136,19 @@ def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
     # 1. Independent data
     rng = np.random.default_rng(12345)
     x_null = rng.standard_normal((512, 16))
-    y_null = rng.standard_normal((512, 1))
+    y_null = rng.standard_normal((512, width))
     mi_null = estimate(x_null, y_null)
     check_null("Null check (N=512, d=16)", mi_null)
 
     # 2. A strong Gaussian channel must score above none. The draws are shared.
     g_rng = np.random.default_rng(777)
     x_g = g_rng.standard_normal((800, 8))
-    noise = g_rng.standard_normal((800, 1))
+    noise = g_rng.standard_normal((800, width))
     channels = {
-        rho: rho * x_g[:, :1] + math.sqrt(1.0 - rho * rho) * noise
+        rho: np.column_stack((
+            rho * x_g[:, :1] + math.sqrt(1.0 - rho * rho) * noise[:, :1],
+            noise[:, 1:],
+        ))
         for rho in (0.0, 0.5, 0.85)
     }
     scores = [estimate(x_g, y_g) for y_g in channels.values()]
@@ -155,10 +172,13 @@ def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
 
     # 4. Tied outcomes: reject them with ValueError, or stay within what Y allows.
     # Each case is judged alone, so refusing one cannot excuse a bad score on the other.
-    tied_null = rng.integers(0, 3, (800, 1)).astype(float)
-    tied_signal = np.digitize(channels[0.85], (-0.43, 0.43)).astype(float)
     tied_reports = []
-    for label, y_tied in (("independent", tied_null), ("dependent", tied_signal)):
+    tied_cases = ()
+    if width == 1:
+        tied_null = rng.integers(0, 3, (800, 1)).astype(float)
+        tied_signal = np.digitize(channels[0.85], (-0.43, 0.43)).astype(float)
+        tied_cases = (("independent", tied_null), ("dependent", tied_signal))
+    for label, y_tied in tied_cases:
         try:
             mi_tied = float(mod.estimate_mi(x_g.copy(), y_tied.copy(), seed=0))
         except ValueError as error:
@@ -180,7 +200,7 @@ def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
     scale_report = "SKIPPED (--quick); required before submitting"
     if not quick:
         x_wide = rng.standard_normal(SCALE_SHAPE)
-        y_wide = rng.standard_normal((SCALE_SHAPE[0], 1))
+        y_wide = rng.standard_normal((SCALE_SHAPE[0], width))
         t0 = time.perf_counter()
         mi_wide = estimate(x_wide, y_wide)
         check_null(f"Null check (N={SCALE_SHAPE[0]}, d={SCALE_SHAPE[1]})", mi_wide)
@@ -194,7 +214,8 @@ def verify_estimator(sub_dir: Path, *, quick: bool = False) -> None:
         f"       Gaussian rho=(0,0.5,0.85): "
         f"{scores[0]:+.4f} -> {scores[1]:+.4f} -> {scores[2]:+.4f} nats"
     )
-    print(f"       Three-level Y:        {'; '.join(tied_reports)}")
+    if tied_reports:
+        print(f"       Three-level Y:        {'; '.join(tied_reports)}")
     if not scores[0] < scores[1] < scores[2]:
         print("[WARN] The medium Gaussian channel did not score between the other two.")
     if declared > NULL_LIMIT:

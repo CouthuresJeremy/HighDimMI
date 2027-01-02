@@ -5,6 +5,7 @@ import csv
 import importlib.util
 import io
 import json
+import math
 import shutil
 import tempfile
 import unittest
@@ -86,6 +87,13 @@ class EstimatorVerifierTests(unittest.TestCase):
 
     def test_accepts_the_template_method(self):
         self.assertIn("[PASS]", self.verify("return honest(x, y)"))
+
+    def test_vector_only_verification(self):
+        body = "assert y.shape[1] == 4; return honest(x, y)"
+        self.assertIn("[PASS]", self.verify(body, rankings=["vector-low-dim"]))
+        for invalid in ([], ["unknown"], ["vector-scalar"] * 2, "vector-low-dim"):
+            with self.assertRaisesRegex(ValueError, "rankings"):
+                self.verify(body, rankings=invalid)
 
     def test_rejects_a_constant(self):
         with self.assertRaisesRegex(ValueError, "independent data"):
@@ -324,14 +332,42 @@ class EstimatorRankingTests(unittest.TestCase):
     def test_verified_submission_is_ranked_and_pending_is_not(self):
         payload = self.build()
         by_method = {row["method"]: row for row in payload["leaderboard"]}
-        self.assertEqual(len(by_method), 17)
+        self.assertEqual(len(by_method), len(self.build(status="pending")["leaderboard"]) + 1)
         score = "overall_equal_suite_rmse_nats"
         self.assertEqual(by_method["demo"][score], by_method["gaussian"][score])
         self.assertFalse(by_method["demo"]["vector_vector_supported"])
         self.assertEqual(
             by_method["demo"]["code_path"], "submissions/estimators/demo/estimator.py"
         )
-        self.assertEqual(len(self.build(status="pending")["leaderboard"]), 16)
+        self.assertNotIn("demo", {row["method"] for row in self.build(status="pending")["leaderboard"]})
+
+    def test_low_dim_ranking_without_other_results(self):
+        def low_rows(_):
+            scores = (1, 2, 3, 4)
+            rows = []
+            for suite, score in zip(SITE_DATA.low.SUITES, scores):
+                for row in SITE_DATA.read_suite_rows(suite, SITE_DATA.LOW_DIM_FILE, combined=True):
+                    if row["method"] == "gaussian":
+                        rows.append({**row, "method": "demo", "mi_nats": row["true_mi_nats"] - score,
+                                     "error_nats": -score})
+            return rows
+
+        payload = self.build(rankings=["vector-low-dim"], edit=low_rows)
+        self.assertNotIn("demo", {r["method"] for r in payload["leaderboard"]})
+        entry = next(r for r in payload["low_dim_leaderboard"] if r["method"] == "demo")
+        self.assertEqual(entry["coverage_count"], 120)
+        self.assertAlmostEqual(entry["equal_suite_rmse_nats"], math.sqrt(7.5))
+        self.assertAlmostEqual(entry["geom_mean_rmse_nats"], 24**0.25)
+        self.assertEqual(entry["max_suite_rmse_nats"], 4)
+        self.assertEqual(len(entry["cases"]), 60)
+        for change in (
+            lambda rows: rows[1:],
+            lambda rows: rows + [rows[0]],
+            lambda rows: [{**rows[0], "y_features": 9}, *rows[1:]],
+            lambda rows: [{**rows[0], "mi_nats": "nan"}, *rows[1:]],
+        ):
+            with self.assertRaises(ValueError):
+                self.build(rankings=["vector-low-dim"], edit=lambda rows: change(low_rows(rows)))
 
     def test_rejects_incomplete_or_altered_results(self):
         def easier(rows):

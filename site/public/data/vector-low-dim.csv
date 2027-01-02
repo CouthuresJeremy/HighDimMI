@@ -1,0 +1,2 @@
+rank,method,name,author,coverage_count,equal_suite_rmse_nats,geom_mean_rmse_nats,max_suite_rmse_nats,independent,single,distributed,redundant
+1,gaussian,Multivariate Gaussian,Shannon (1948),120,0.4705509531717143,0.3822881353530571,0.5510432097628974,0.13805822278041546,0.5493715369346279,0.5110332871998035,0.5510432097628974

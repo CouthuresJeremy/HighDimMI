@@ -6,8 +6,27 @@ export type SuiteTab =
   | "additive-noise"
   | "fixed-width"
   | "vector-vector"
+  | "vector-low-dim"
   | "frontier";
 export type AggregationMode = "equal-suite" | "geom-mean" | "max-suite";
+export interface LowDimEntry {
+  method: string;
+  name: string;
+  author: string;
+  coverage_count: number;
+  equal_suite_rmse_nats: number;
+  geom_mean_rmse_nats: number;
+  max_suite_rmse_nats: number;
+  suite_rmse_nats: Record<string, number>;
+  cases: Array<{
+    pattern: string;
+    family: string;
+    width: number;
+    true_mi_nats: number;
+    mean_mi_nats: number;
+    rmse_nats: number;
+  }>;
+}
 export type PageId =
   | "leaderboard"
   | "explore"
@@ -203,6 +222,8 @@ export interface BenchmarkPayload {
     };
   };
   leaderboard: LeaderboardEntry[];
+  low_dim_leaderboard: LowDimEntry[];
+  vector_only: Array<{ method: string; name: string; rmse_nats: number; null_rmse_nats: number }>;
   historical_points: HistoricalPoint[];
   case_order: string[];
   fitted_matrix: Record<string, Record<string, FittedCell>>;

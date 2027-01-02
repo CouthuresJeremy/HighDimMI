@@ -8,6 +8,7 @@
   "family": "Analytical Fitted Model",
   "origin": "Community Submission",
   "supported_shapes": "Vector-vector / Vector-scalar",
+  "rankings": ["vector-scalar"],
   "rank_invariant": false,
   "summary": "Minimal template estimator computing regularized canonical-correlation Gaussian MI.",
   "assumptions": "Linear cross-covariance between standardized blocks.",

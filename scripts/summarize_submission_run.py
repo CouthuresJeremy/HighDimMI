@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 
 from run_submission import (  # noqa: E402
-    RANKED_SUITES,
+    RANKINGS,
     SUITE_ORDER,
     _key,
     _rmse,
@@ -147,22 +147,24 @@ def build_report(
             f"{format_duration(m['wall_time_s'])} |"
         )
 
-    if set(RANKED_SUITES) <= set(metrics):
+    for ranking, members in RANKINGS.items():
+        if len(members) == 1 or not set(members) <= set(metrics):
+            continue
         overall_rmse = math.sqrt(
-            sum(metrics[s]["rmse_nats"] ** 2 for s in RANKED_SUITES) / len(RANKED_SUITES)
+            sum(metrics[s]["rmse_nats"] ** 2 for s in members) / len(members)
         )
-        null_vals = [metrics[s]["null_rmse_nats"] for s in RANKED_SUITES]
+        null_vals = [metrics[s]["null_rmse_nats"] for s in members]
         overall_null = (
             math.sqrt(sum(v * v for v in null_vals) / len(null_vals))
             if all(v is not None for v in null_vals)
             else None
         )
-        ranked_count = sum(metrics[s]["count"] for s in RANKED_SUITES)
-        wall_vals = [metrics[s]["wall_time_s"] for s in RANKED_SUITES]
+        ranked_count = sum(metrics[s]["count"] for s in members)
+        wall_vals = [metrics[s]["wall_time_s"] for s in members]
         ranked_wall = sum(wall_vals) if all(v is not None for v in wall_vals) else None
         overall_null_str = "—" if overall_null is None else f"{overall_null:.4f}"
         lines.append(
-            f"| **Overall (4 ranked suites)** | **{ranked_count}** | "
+            f"| **{ranking} (equal-suite)** | **{ranked_count}** | "
             f"**{overall_rmse:.4f}** | **{overall_null_str}** | "
             f"**{format_duration(ranked_wall)}** |"
         )

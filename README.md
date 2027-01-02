@@ -13,6 +13,8 @@ HighDimMI is an open, reproducible benchmark and Python framework for developing
 
 ## Run HighDimMI
 
+The [continuous vector–vector benchmark](benchmarks/vector-low-dim.md) compares outcomes of width 2, 4 and 8 across 120 runs. Its [scores](site/public/data/vector-low-dim.csv) are separate from the vector–scalar ranking and the original 16-run vector comparison.
+
 Run these commands from the `HighDimMI` directory with Python 3.10 or later.
 
 ```sh
