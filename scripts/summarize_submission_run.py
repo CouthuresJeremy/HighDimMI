@@ -180,11 +180,13 @@ def build_report(
         )
 
     if mode == "evaluate":
+        files_hint = "`results.csv`" + (" and `fresh_results.csv`" if fresh_rows else "")
         lines.extend(
             [
                 "",
-                "Download the merged `results.csv` from the workflow artifacts to commit it "
-                f"to `{submission.as_posix()}/results.csv`.",
+                f"Download {files_hint} from the workflow artifacts to commit them "
+                f"into `{submission.as_posix()}/` (or rerun with `publish_to_leaderboard: true` "
+                "from `main` to commit and deploy automatically).",
             ]
         )
 
