@@ -4,10 +4,10 @@
     "protocol_status": "Public Development Benchmark",
     "snapshot_date": "2026-12-31",
     "maintainer": "Jeremy Couthures",
-    "total_evaluations": 1904,
-    "core_evaluations": 1696,
+    "total_evaluations": 2010,
+    "core_evaluations": 1802,
     "vector_vector_evaluations": 208,
-    "method_count": 16,
+    "method_count": 17,
     "vector_method_count": 13,
     "suite_count": 5,
     "replicates_per_condition": 2,
@@ -93,6 +93,54 @@
   },
   "leaderboard": [
     {
+      "method": "compress-then-score",
+      "name": "Compress-then-Score",
+      "year": 2027,
+      "family": "Variational / Sufficient Dimension Reduction",
+      "origin": "Community Submission (AI-assisted)",
+      "author": "Jeremy Couthures, Anthony Couthures",
+      "author_handle": "",
+      "supported_shapes": "Vector-scalar",
+      "rank_invariant": true,
+      "verification_status": "verified",
+      "verified_by": "Jeremy Couthures",
+      "version": "2.1.0",
+      "overall_equal_suite_rmse_nats": 0.14925770910188346,
+      "overall_geom_mean_rmse_nats": 0.06809525449403923,
+      "overall_max_suite_rmse_nats": 0.26259227964684606,
+      "overall_equal_suite_mae_nats": 0.07407325397187614,
+      "overall_null_rmse_nats": 0.0002909503579356553,
+      "positive_bias_nats": -0.07507001747965054,
+      "models_rmse_nats": 0.05583143154896736,
+      "additive_rmse_nats": 0.011277263845120027,
+      "fixed_rmse_nats": 0.13004777640007145,
+      "multi_index_rmse_nats": 0.26259227964684606,
+      "vector_vector_supported": false,
+      "vector_vector_rmse_nats": null,
+      "vector_vector_null_rmse_nats": null,
+      "vector_vector_null_bias_nats": null,
+      "vector_vector_count": 0,
+      "models_null_rmse_nats": 0.0003003727333316791,
+      "additive_null_rmse_nats": 0.00032277342389948495,
+      "fixed_null_rmse_nats": 0.0003132812976445852,
+      "multi_index_null_rmse_nats": 0.00021460850302988438,
+      "models_null_bias_nats": -0.0002910364769019216,
+      "additive_null_bias_nats": -0.00022349542600028882,
+      "fixed_null_bias_nats": -0.00031323005425035053,
+      "multi_index_null_bias_nats": -0.00019084290480827676,
+      "coverage_count": 106,
+      "coverage_expected": 106,
+      "wall_time_s": null,
+      "peak_rss_mb": null,
+      "summary": "Compresses X into a few learned numbers T(X), then scores, on rows not used to learn them, how much better Y is predicted when T(X) is known. That gain is a lower bound on the mutual information. Formerly called Cross-Fitted Sufficient Summary (sufficient-summary-cf).",
+      "assumptions": "Mutual information is invariant under the componentwise monotone (normal-score) transform applied first. Tied values of Y are spread at random within their rank interval, which leaves the mutual information unchanged. The estimate is the log-likelihood gain on held-out rows, a lower bound on I(X;Y) in expectation; a single estimate can exceed the true value by sampling error.",
+      "strengths": "Finds dense, sparse, quadratic, pairwise and three-way dependence; stays near zero on independent data; accepts continuous, tied and categorical Y.",
+      "limitations": "A lower bound: it underestimates when the relevant directions cannot be located at this sample size (radial-8, digits-4, dense wrapped-von-mises). Misses dependence confined to about 1% of rows (rare-labels). Three-way dependence is searched only when orders 1 and 2 explain less than 0.02 nats, so a three-way part mixed with a stronger simple signal is missed. Only the first principal component of a multi-column Y is used.",
+      "paper_id": "",
+      "code_path": "submissions/estimators/compress-then-score/estimator.py",
+      "rank": 1
+    },
+    {
       "method": "gaussian-flow",
       "name": "Separate Gaussian Flow",
       "year": 2024,
@@ -138,7 +186,7 @@
       "limitations": "Has 0.026 nats finite-sample null bias at d_x = 1,024 and misses zero-correlation cases like scale-only and sparse-nonlinear.",
       "paper_id": "butakov2024",
       "code_path": "src/highdimmi/estimators/gaussian_flow/__init__.py",
-      "rank": 1
+      "rank": 2
     },
     {
       "method": "student-t",
@@ -186,7 +234,7 @@
       "limitations": "Falls back to the Gaussian limit on non-elliptical noise sweeps and shares the 0.026-nat finite-sample null bias.",
       "paper_id": "arellanovalle2013",
       "code_path": "src/highdimmi/estimators/student_t/__init__.py",
-      "rank": 2
+      "rank": 3
     },
     {
       "method": "gaussian",
@@ -234,7 +282,7 @@
       "limitations": "Blind to zero-covariance nonlinearities (sparse-nonlinear, scale-only) and has 0.026 nats finite-sample null inflation.",
       "paper_id": "shannon1948",
       "code_path": "src/highdimmi/estimators/gaussian/__init__.py",
-      "rank": 3
+      "rank": 4
     },
     {
       "method": "joint-flow",
@@ -282,7 +330,7 @@
       "limitations": "Shows 0.024 nats finite-sample null bias at d_x = 1,024 and struggles on label mixtures and local copulas.",
       "paper_id": "butakov2024",
       "code_path": "src/highdimmi/estimators/joint_flow/__init__.py",
-      "rank": 4
+      "rank": 5
     },
     {
       "method": "partitioned-copula",
@@ -330,7 +378,7 @@
       "limitations": "Underestimates curved within-X nonlinear shears (separate-shear), misses rare localized events (rare-labels), and at fixed width recovers much less of a signal spread across 16 or more features than of one in a single feature.",
       "paper_id": "highdimmi2026",
       "code_path": "src/highdimmi/estimators/partitioned_copula/__init__.py",
-      "rank": 5
+      "rank": 6
     },
     {
       "method": "partitioned-flow",
@@ -378,7 +426,7 @@
       "limitations": "Shares the single-axis projection limit on separate-shear and rare-labels.",
       "paper_id": "highdimmi2026",
       "code_path": "src/highdimmi/estimators/partitioned_flow/__init__.py",
-      "rank": 6
+      "rank": 7
     },
     {
       "method": "ridge-copula",
@@ -426,7 +474,7 @@
       "limitations": "Misses nonlinear and variance-only channels. Shows 0.038 nats finite-sample null error.",
       "paper_id": "ince2017",
       "code_path": "src/highdimmi/estimators/ridge_copula/__init__.py",
-      "rank": 7
+      "rank": 8
     },
     {
       "method": "product-partition",
@@ -474,7 +522,7 @@
       "limitations": "Ignores continuous dependence inside each cell (for example, 0.510 vs 0.834 true MI on local-copulas).",
       "paper_id": "darbellay1999",
       "code_path": "src/highdimmi/estimators/product_partition/__init__.py",
-      "rank": 8
+      "rank": 9
     },
     {
       "method": "spline-flow",
@@ -522,7 +570,7 @@
       "limitations": "Requires one side to be scalar. Underestimates multi-region mixtures, local copulas, and nonlinear shears.",
       "paper_id": "butakov2024",
       "code_path": "src/highdimmi/estimators/spline_flow/__init__.py",
-      "rank": 9
+      "rank": 10
     },
     {
       "method": "flexcode",
@@ -570,7 +618,7 @@
       "limitations": "Requires one side to be scalar. Short cosine basis misses sharp multi-modal or localized densities.",
       "paper_id": "izbicki2017",
       "code_path": "src/highdimmi/estimators/flexcode/__init__.py",
-      "rank": 10
+      "rank": 11
     },
     {
       "method": "histogram",
@@ -618,7 +666,7 @@
       "limitations": "At d_x = 1,024 almost every sample gets a unique bin, causing a 0.693-nat false positive even under independence.",
       "paper_id": "darbellay1999",
       "code_path": "src/highdimmi/estimators/histogram/__init__.py",
-      "rank": 11
+      "rank": 12
     },
     {
       "method": "gaussian-mixture",
@@ -666,7 +714,7 @@
       "limitations": "Diagonal covariance in wide dimensions limits linear coupling within components and adds Monte Carlo noise.",
       "paper_id": "highdimmi2026",
       "code_path": "src/highdimmi/estimators/gaussian_mixture/__init__.py",
-      "rank": 12
+      "rank": 13
     },
     {
       "method": "mine",
@@ -714,7 +762,7 @@
       "limitations": "In this archived lightweight setup, overfits strongly at d_x = 1,024 and outputs negative held-out scores (-0.43 nats on nulls). Does not represent all neural MI methods.",
       "paper_id": "belghazi2018",
       "code_path": "src/highdimmi/estimators/mine/__init__.py",
-      "rank": 13
+      "rank": 14
     },
     {
       "method": "screened",
@@ -762,7 +810,7 @@
       "limitations": "Misses distributed signals spread across many weak features (collapses near 0 on dense-Gaussian).",
       "paper_id": "highdimmi2026",
       "code_path": "src/highdimmi/estimators/screened/__init__.py",
-      "rank": 14
+      "rank": 15
     },
     {
       "method": "copula",
@@ -810,7 +858,7 @@
       "limitations": "Ledoit-Wolf shrinkage on a 1,025 x 1,025 matrix damps a single channel, pulling estimates near zero at d_x = 1,024.",
       "paper_id": "ince2017",
       "code_path": "src/highdimmi/estimators/copula/__init__.py",
-      "rank": 15
+      "rank": 16
     },
     {
       "method": "ksg",
@@ -858,7 +906,7 @@
       "limitations": "Distances concentrate at d_x = 1,024, pushing estimates close to zero on almost every wide dependent case.",
       "paper_id": "ksg2004",
       "code_path": "src/highdimmi/estimators/ksg/__init__.py",
-      "rank": 16
+      "rank": 17
     }
   ],
   "historical_points": [
@@ -1133,6 +1181,23 @@
       "null_rmse_nats": 0.0,
       "is_record": false,
       "frontier_rmse_nats": 0.33835072927226784
+    },
+    {
+      "year": 2027,
+      "method": "compress-then-score",
+      "name": "Compress-then-Score",
+      "author": "Jeremy Couthures, Anthony Couthures",
+      "family": "Variational / Sufficient Dimension Reduction",
+      "origin": "Community Submission (AI-assisted)",
+      "overall_rmse_nats": 0.14925770910188346,
+      "models_rmse_nats": 0.05583143154896736,
+      "additive_rmse_nats": 0.011277263845120027,
+      "fixed_rmse_nats": 0.13004777640007145,
+      "multi_index_rmse_nats": 0.26259227964684606,
+      "vector_vector_rmse_nats": null,
+      "null_rmse_nats": 0.0002909503579356553,
+      "is_record": true,
+      "frontier_rmse_nats": 0.14925770910188346
     }
   ],
   "case_order": [
@@ -1147,6 +1212,143 @@
     "rare-labels"
   ],
   "fitted_matrix": {
+    "compress-then-score": {
+      "independent": {
+        "true_mi_nats": 0.0,
+        "true_linfoot_rho": 0.0,
+        "mean_mi_nats": -0.0002910364769019216,
+        "mean_linfoot_rho": -0.02412267775778405,
+        "bias_nats": -0.0002910364769019216,
+        "rmse_nats": 0.0003003727333316791,
+        "mae_nats": 0.0002910364769019216,
+        "sd_nats": 0.0001050861364944137,
+        "signed_rel_error_pct": null,
+        "replicates": [
+          -0.00021672935717802653,
+          -0.00036534359662581664
+        ]
+      },
+      "dense-gaussian": {
+        "true_mi_nats": 0.33667227663188276,
+        "true_linfoot_rho": 0.7,
+        "mean_mi_nats": 0.3046286695271956,
+        "mean_linfoot_rho": 0.6754594403640175,
+        "bias_nats": -0.03204360710468715,
+        "rmse_nats": 0.0320939100881537,
+        "mae_nats": 0.03204360710468715,
+        "sd_nats": 0.0025402001759455475,
+        "signed_rel_error_pct": -9.517744503722119,
+        "replicates": [
+          0.30283247675721325,
+          0.30642486229717797
+        ]
+      },
+      "sparse-nonlinear": {
+        "true_mi_nats": 0.33667227663188276,
+        "true_linfoot_rho": 0.7,
+        "mean_mi_nats": 0.3262944716247649,
+        "mean_linfoot_rho": 0.6923178620391208,
+        "bias_nats": -0.010377805007117907,
+        "rmse_nats": 0.010961935527019238,
+        "mae_nats": 0.010377805007117907,
+        "sd_nats": 0.004993033893889572,
+        "signed_rel_error_pct": -3.082464974823274,
+        "replicates": [
+          0.32276386349970126,
+          0.32982507974982844
+        ]
+      },
+      "scale-only": {
+        "true_mi_nats": 0.25347135513478747,
+        "true_linfoot_rho": 0.6306074237883833,
+        "mean_mi_nats": 0.24583899030423956,
+        "mean_linfoot_rho": 0.6232180349173388,
+        "bias_nats": -0.007632364830547925,
+        "rmse_nats": 0.00808101852553941,
+        "mae_nats": 0.007632364830547925,
+        "sd_nats": 0.0037549613855607875,
+        "signed_rel_error_pct": -3.0111350556710015,
+        "replicates": [
+          0.24318383164541588,
+          0.2484941489630632
+        ]
+      },
+      "separate-shear": {
+        "true_mi_nats": 0.5108256237659908,
+        "true_linfoot_rho": 0.8,
+        "mean_mi_nats": 0.4249160593301532,
+        "mean_linfoot_rho": 0.7566460910071456,
+        "bias_nats": -0.08590956443583767,
+        "rmse_nats": 0.08594964395326934,
+        "mae_nats": 0.08590956443583767,
+        "sd_nats": 0.003711612624837217,
+        "signed_rel_error_pct": -16.81778682174973,
+        "replicates": [
+          0.42229155287399317,
+          0.42754056578631316
+        ]
+      },
+      "student-t-model": {
+        "true_mi_nats": 0.3927080891346577,
+        "true_linfoot_rho": 0.7376110667736562,
+        "mean_mi_nats": 0.2828254988891633,
+        "mean_linfoot_rho": 0.6572744738892884,
+        "bias_nats": -0.10988259024549438,
+        "rmse_nats": 0.10991275665394033,
+        "mae_nats": 0.10988259024549438,
+        "sd_nats": 0.00364154807989382,
+        "signed_rel_error_pct": -27.980730034775565,
+        "replicates": [
+          0.2854004622304731,
+          0.28025053554785356
+        ]
+      },
+      "label-mixture": {
+        "true_mi_nats": 0.944719830720208,
+        "true_linfoot_rho": 0.9213270407855894,
+        "mean_mi_nats": 0.891112594433578,
+        "mean_linfoot_rho": 0.9119959908167377,
+        "bias_nats": -0.053607236286630056,
+        "rmse_nats": 0.053873426524626705,
+        "mae_nats": 0.053607236286630056,
+        "sd_nats": 0.007564430343887832,
+        "signed_rel_error_pct": -5.674405738446554,
+        "replicates": [
+          0.8964614544255544,
+          0.8857637344416016
+        ]
+      },
+      "local-copulas": {
+        "true_mi_nats": 0.8337119299195814,
+        "true_linfoot_rho": 0.9007038127752711,
+        "mean_mi_nats": 0.8040324467588984,
+        "mean_linfoot_rho": 0.8942735641918168,
+        "bias_nats": -0.029679483160682973,
+        "rmse_nats": 0.03059044667751969,
+        "mae_nats": 0.029679483160682973,
+        "sd_nats": 0.010478903305681483,
+        "signed_rel_error_pct": -3.559920650715147,
+        "replicates": [
+          0.796622743172053,
+          0.811442150345744
+        ]
+      },
+      "rare-labels": {
+        "true_mi_nats": 0.05920611146932544,
+        "true_linfoot_rho": 0.33417093348625077,
+        "mean_mi_nats": -0.00022858734254818072,
+        "mean_linfoot_rho": -0.02137920009433788,
+        "bias_nats": -0.05943469881187362,
+        "rmse_nats": 0.05943471776186528,
+        "mae_nats": 0.05943469881187362,
+        "sd_nats": 6.712040602704568e-05,
+        "signed_rel_error_pct": -100.38608741036238,
+        "replicates": [
+          -0.0001811260482904623,
+          -0.0002760486368058991
+        ]
+      }
+    },
     "copula": {
       "independent": {
         "true_mi_nats": 0.0,
@@ -3386,15 +3588,15 @@
     {
       "case": "scale-only",
       "case_name": "Scale-Only (Heteroscedastic)",
-      "true_mi_nats": 0.2534713551347875,
-      "true_linfoot_rho": 0.6306074237883834,
-      "winner_method": "partitioned-flow",
-      "winner_name": "Partitioned Flow",
-      "winner_family": "Analytical Fitted Model",
-      "mean_mi_nats": 0.23355073010916452,
-      "rmse_nats": 0.019935990758568157,
-      "bias_nats": -0.019920625025623,
-      "signed_rel_error_pct": -7.859122785306404,
+      "true_mi_nats": 0.25347135513478747,
+      "true_linfoot_rho": 0.6306074237883833,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "mean_mi_nats": 0.24583899030423956,
+      "rmse_nats": 0.00808101852553941,
+      "bias_nats": -0.007632364830547925,
+      "signed_rel_error_pct": -3.0111350556710015,
       "challenge": "Conditional mean E[Y|X] = 0 everywhere; information lies purely in conditional variance (1-D quadrature truth)."
     },
     {
@@ -3444,13 +3646,13 @@
       "case_name": "Local Copulas",
       "true_mi_nats": 0.8337119299195814,
       "true_linfoot_rho": 0.9007038127752711,
-      "winner_method": "histogram",
-      "winner_name": "Cartesian Histogram",
-      "winner_family": "Analytical Fitted Model",
-      "mean_mi_nats": 0.6931471805599461,
-      "rmse_nats": 0.14056474935963537,
-      "bias_nats": -0.14056474935963537,
-      "signed_rel_error_pct": -16.86011010699991,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "mean_mi_nats": 0.8040324467588984,
+      "rmse_nats": 0.03059044667751969,
+      "bias_nats": -0.029679483160682973,
+      "signed_rel_error_pct": -3.559920650715147,
       "challenge": "Combines correlated region labels with opposing-sign local Gaussian correlations (+0.85 and -0.85)."
     },
     {
@@ -3469,6 +3671,143 @@
     }
   ],
   "multi_index_matrix": {
+    "compress-then-score": {
+      "independent": {
+        "true_mi_nats": 0.0,
+        "true_linfoot_rho": 0.0,
+        "mean_mi_nats": -0.00019084290480827676,
+        "mean_linfoot_rho": -0.019534916863262378,
+        "bias_nats": -0.00019084290480827676,
+        "rmse_nats": 0.00021460850302988438,
+        "mae_nats": 0.00019084290480827676,
+        "sd_nats": 0.00013882215426268895,
+        "signed_rel_error_pct": null,
+        "replicates": [
+          -9.268081815020442e-05,
+          -0.0002890049914663491
+        ]
+      },
+      "parity-2": {
+        "true_mi_nats": 0.4946319372140727,
+        "true_linfoot_rho": 0.792558944920775,
+        "mean_mi_nats": 0.43646755864840525,
+        "mean_linfoot_rho": 0.7630703243081115,
+        "bias_nats": -0.058164378565667446,
+        "rmse_nats": 0.05818210406017458,
+        "mae_nats": 0.058164378565667446,
+        "sd_nats": 0.0020309106030098564,
+        "signed_rel_error_pct": -11.759123135733624,
+        "replicates": [
+          0.43503148798903335,
+          0.4379036293077772
+        ]
+      },
+      "parity-3": {
+        "true_mi_nats": 0.4946319372140727,
+        "true_linfoot_rho": 0.792558944920775,
+        "mean_mi_nats": 0.46191764873644703,
+        "mean_linfoot_rho": 0.7765349127508121,
+        "bias_nats": -0.03271428847762567,
+        "rmse_nats": 0.03307911452829245,
+        "mae_nats": 0.03271428847762567,
+        "sd_nats": 0.006928657500349818,
+        "signed_rel_error_pct": -6.613864980470759,
+        "replicates": [
+          0.45701834803343067,
+          0.46681694943946345
+        ]
+      },
+      "gated-4": {
+        "true_mi_nats": 0.5108256237659908,
+        "true_linfoot_rho": 0.8,
+        "mean_mi_nats": 0.361133463964136,
+        "mean_linfoot_rho": 0.7171819340774216,
+        "bias_nats": -0.14969215980185485,
+        "rmse_nats": 0.1496922152915656,
+        "mae_nats": 0.14969215980185485,
+        "sd_nats": 0.00018227864588255186,
+        "signed_rel_error_pct": -29.30396456980177,
+        "replicates": [
+          0.36126235443070503,
+          0.3610045734975669
+        ]
+      },
+      "fold-tree-4": {
+        "true_mi_nats": 0.5108256237659908,
+        "true_linfoot_rho": 0.8,
+        "mean_mi_nats": 0.39095357456019186,
+        "mean_linfoot_rho": 0.7365238653190341,
+        "bias_nats": -0.11987204920579897,
+        "rmse_nats": 0.12006479852945194,
+        "mae_nats": 0.11987204920579897,
+        "sd_nats": 0.009617449258550294,
+        "signed_rel_error_pct": -23.46633442583772,
+        "replicates": [
+          0.3841530109717534,
+          0.3977541381486303
+        ]
+      },
+      "digits-4": {
+        "true_mi_nats": 1.0817523710158177,
+        "true_linfoot_rho": 0.9407860310963061,
+        "mean_mi_nats": 0.5100667981462613,
+        "mean_linfoot_rho": 0.7996581962039975,
+        "bias_nats": -0.5716855728695563,
+        "rmse_nats": 0.5717437570056845,
+        "mae_nats": 0.5716855728695563,
+        "sd_nats": 0.011535115758614487,
+        "signed_rel_error_pct": -52.848099822764055,
+        "replicates": [
+          0.5182233567209494,
+          0.5019102395715732
+        ]
+      },
+      "radial-8": {
+        "true_mi_nats": 0.5108256237659908,
+        "true_linfoot_rho": 0.8,
+        "mean_mi_nats": 0.013480339413646797,
+        "mean_linfoot_rho": 0.16309654814767266,
+        "bias_nats": -0.49734528435234404,
+        "rmse_nats": 0.49737001907252654,
+        "mae_nats": 0.49734528435234404,
+        "sd_nats": 0.007014842078258395,
+        "signed_rel_error_pct": -97.36106828113577,
+        "replicates": [
+          0.008520097011157551,
+          0.01844058181613604
+        ]
+      },
+      "correlated-anisotropic": {
+        "true_mi_nats": 0.5108256237659908,
+        "true_linfoot_rho": 0.8,
+        "mean_mi_nats": 0.49568399610146957,
+        "mean_linfoot_rho": 0.7930518743863798,
+        "bias_nats": -0.015141627664521262,
+        "rmse_nats": 0.015181662116579455,
+        "mae_nats": 0.015141627664521262,
+        "sd_nats": 0.0015581888787872511,
+        "signed_rel_error_pct": -2.96414803018136,
+        "replicates": [
+          0.49458219017890964,
+          0.4967858020240295
+        ]
+      },
+      "high-mi-channel": {
+        "true_mi_nats": 3.0,
+        "true_linfoot_rho": 0.9987598549317717,
+        "mean_mi_nats": 2.931381187311304,
+        "mean_linfoot_rho": 0.9985772987866338,
+        "bias_nats": -0.06861881268869618,
+        "rmse_nats": 0.0692189228959488,
+        "mae_nats": 0.06861881268869618,
+        "sd_nats": 0.01286217960292369,
+        "signed_rel_error_pct": -2.287293756289873,
+        "replicates": [
+          2.922286252893237,
+          2.9404761217293705
+        ]
+      }
+    },
     "copula": {
       "independent": {
         "true_mi_nats": 0.0,
@@ -5683,14 +6022,14 @@
       "case_name": "Two-Feature Parity",
       "true_mi_nats": 0.4946319372140727,
       "true_linfoot_rho": 0.792558944920775,
-      "winner_method": "gaussian-flow",
-      "winner_name": "Separate Gaussian Flow",
-      "winner_family": "Analytical Fitted Model",
-      "winner_null_rmse_nats": 0.023977019519660896,
-      "mean_mi_nats": 0.02567705273907809,
-      "rmse_nats": 0.46895514964188256,
-      "bias_nats": -0.46895488447499467,
-      "signed_rel_error_pct": -94.80885668570058,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "winner_null_rmse_nats": 0.0002909503579356553,
+      "mean_mi_nats": 0.43646755864840525,
+      "rmse_nats": 0.05818210406017458,
+      "bias_nats": -0.058164378565667446,
+      "signed_rel_error_pct": -11.759123135733624,
       "challenge": "Each active feature alone has zero MI with Y. Best single 1-D projection reaches ~30% of true MI."
     },
     {
@@ -5698,14 +6037,14 @@
       "case_name": "Three-Feature Parity",
       "true_mi_nats": 0.4946319372140727,
       "true_linfoot_rho": 0.792558944920775,
-      "winner_method": "gaussian",
-      "winner_name": "Multivariate Gaussian",
-      "winner_family": "Analytical Fitted Model",
-      "winner_null_rmse_nats": 0.023985986042708428,
-      "mean_mi_nats": 0.026482420268119235,
-      "rmse_nats": 0.46815063100903637,
-      "bias_nats": -0.4681495169459535,
-      "signed_rel_error_pct": -94.64603510697737,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "winner_null_rmse_nats": 0.0002909503579356553,
+      "mean_mi_nats": 0.46191764873644703,
+      "rmse_nats": 0.03307911452829245,
+      "bias_nats": -0.03271428847762567,
+      "signed_rel_error_pct": -6.613864980470759,
       "challenge": "Every single feature and every pair has zero MI with Y. Best single 1-D projection reaches ~10%."
     },
     {
@@ -5713,14 +6052,14 @@
       "case_name": "Gated Feature Selection",
       "true_mi_nats": 0.5108256237659908,
       "true_linfoot_rho": 0.8,
-      "winner_method": "joint-flow",
-      "winner_name": "Joint Triangular Flow",
-      "winner_family": "Numerical Fitted Model",
-      "winner_null_rmse_nats": 0.02543034536111308,
-      "mean_mi_nats": 0.12106791071777094,
-      "rmse_nats": 0.3897920817422974,
-      "bias_nats": -0.38975771304821993,
-      "signed_rel_error_pct": -76.29956190818804,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "winner_null_rmse_nats": 0.0002909503579356553,
+      "mean_mi_nats": 0.361133463964136,
+      "rmse_nats": 0.1496922152915656,
+      "bias_nats": -0.14969215980185485,
+      "signed_rel_error_pct": -29.30396456980177,
       "challenge": "Two hidden gate features pick which of four signal features drives Y. Best 1-D projection reaches ~17%."
     },
     {
@@ -5728,14 +6067,14 @@
       "case_name": "Folded Composition Tree",
       "true_mi_nats": 0.5108256237659908,
       "true_linfoot_rho": 0.8,
-      "winner_method": "joint-flow",
-      "winner_name": "Joint Triangular Flow",
-      "winner_family": "Numerical Fitted Model",
-      "winner_null_rmse_nats": 0.02543034536111308,
-      "mean_mi_nats": 0.03534324453220089,
-      "rmse_nats": 0.4754926861097198,
-      "bias_nats": -0.47548237923378994,
-      "signed_rel_error_pct": -93.08115276762396,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "winner_null_rmse_nats": 0.0002909503579356553,
+      "mean_mi_nats": 0.39095357456019186,
+      "rmse_nats": 0.12006479852945194,
+      "bias_nats": -0.11987204920579897,
+      "signed_rel_error_pct": -23.46633442583772,
       "challenge": "Two-level non-monotone composition tree with exact standard normal output. Best 1-D projection reaches ~25%."
     },
     {
@@ -5743,14 +6082,14 @@
       "case_name": "Four Hidden Digits",
       "true_mi_nats": 1.0817523710158177,
       "true_linfoot_rho": 0.9407860310963061,
-      "winner_method": "spline-flow",
-      "winner_name": "Conditional Spline Flow",
-      "winner_family": "Conditional Density",
-      "winner_null_rmse_nats": 0.0002960836393048622,
-      "mean_mi_nats": 0.21246494872770316,
-      "rmse_nats": 0.8692876236787159,
-      "bias_nats": -0.8692874222881145,
-      "signed_rel_error_pct": -80.35918807109354,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "winner_null_rmse_nats": 0.0002909503579356553,
+      "mean_mi_nats": 0.5100667981462613,
+      "rmse_nats": 0.5717437570056845,
+      "bias_nats": -0.5716855728695563,
+      "signed_rel_error_pct": -52.848099822764055,
       "challenge": "Four orthogonal dense directions each control one binary digit of Y. Best 1-D projection reaches ~25%."
     },
     {
@@ -5773,14 +6112,14 @@
       "case_name": "Correlated Anisotropic",
       "true_mi_nats": 0.5108256237659908,
       "true_linfoot_rho": 0.8,
-      "winner_method": "ridge-copula",
-      "winner_name": "Ridge Gaussian Copula",
-      "winner_family": "Conditional Density",
-      "winner_null_rmse_nats": 0.03383852673574691,
-      "mean_mi_nats": 0.48754125307566964,
-      "rmse_nats": 0.02329642902041091,
-      "bias_nats": -0.023284370690321188,
-      "signed_rel_error_pct": -4.5581837729008985,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "winner_null_rmse_nats": 0.0002909503579356553,
+      "mean_mi_nats": 0.49568399610146957,
+      "rmse_nats": 0.015181662116579455,
+      "bias_nats": -0.015141627664521262,
+      "signed_rel_error_pct": -2.96414803018136,
       "challenge": "Strong power-law covariance across all 1,024 features (mimicking neural activations); signal hides on mid-variance mode 64."
     },
     {
@@ -5788,14 +6127,14 @@
       "case_name": "High-MI Channel (3 nats)",
       "true_mi_nats": 3.0,
       "true_linfoot_rho": 0.9987598549317717,
-      "winner_method": "gaussian",
-      "winner_name": "Multivariate Gaussian",
-      "winner_family": "Analytical Fitted Model",
-      "winner_null_rmse_nats": 0.023985986042708428,
-      "mean_mi_nats": 2.7227101516248844,
-      "rmse_nats": 0.2773024710424073,
-      "bias_nats": -0.27728984837511583,
-      "signed_rel_error_pct": -9.242994945837195,
+      "winner_method": "compress-then-score",
+      "winner_name": "Compress-then-Score",
+      "winner_family": "Variational / Sufficient Dimension Reduction",
+      "winner_null_rmse_nats": 0.0002909503579356553,
+      "mean_mi_nats": 2.931381187311304,
+      "rmse_nats": 0.0692189228959488,
+      "bias_nats": -0.06861881268869618,
+      "signed_rel_error_pct": -2.287293756289873,
       "challenge": "Near-deterministic high-MI regime (rho_I = 0.9988) above the ln(6) = 1.79 ceiling of 6-region discrete partitions."
     }
   ],
@@ -7511,6 +7850,64 @@
   ],
   "additive_curves": {
     "independent": {
+      "compress-then-score": [
+        {
+          "x_features": 16,
+          "informative_features": 0,
+          "noise_fraction": 1.0,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": -0.0002604873803868273,
+          "bias_nats": -0.0002604873803868273,
+          "rmse_nats": 0.0004234318173163825,
+          "signed_rel_error_pct": null,
+          "replicates": [
+            -0.0005943149235510524,
+            7.33401627773979e-05
+          ]
+        },
+        {
+          "x_features": 64,
+          "informative_features": 0,
+          "noise_fraction": 1.0,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": -0.0003453850073006289,
+          "bias_nats": -0.0003453850073006289,
+          "rmse_nats": 0.0003725116823994622,
+          "signed_rel_error_pct": null,
+          "replicates": [
+            -0.00020583519448806248,
+            -0.0004849348201131953
+          ]
+        },
+        {
+          "x_features": 256,
+          "informative_features": 0,
+          "noise_fraction": 1.0,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": 1.025737300401428e-06,
+          "bias_nats": 1.025737300401428e-06,
+          "rmse_nats": 9.217288516248342e-05,
+          "signed_rel_error_pct": null,
+          "replicates": [
+            -9.114144027473603e-05,
+            9.319291487553889e-05
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 0,
+          "noise_fraction": 1.0,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": -0.00028913505361410056,
+          "bias_nats": -0.00028913505361410056,
+          "rmse_nats": 0.0003002922484914954,
+          "signed_rel_error_pct": null,
+          "replicates": [
+            -0.00020804032335590685,
+            -0.0003702297838722943
+          ]
+        }
+      ],
       "copula": [
         {
           "x_features": 16,
@@ -8441,6 +8838,64 @@
       ]
     },
     "student-t": {
+      "compress-then-score": [
+        {
+          "x_features": 16,
+          "informative_features": 16,
+          "noise_fraction": 0.0,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.26031121262285867,
+          "bias_nats": -0.005243749341921011,
+          "rmse_nats": 0.006485008371429432,
+          "signed_rel_error_pct": -1.9746380572683424,
+          "replicates": [
+            0.2564956620182129,
+            0.26412676322750445
+          ]
+        },
+        {
+          "x_features": 64,
+          "informative_features": 16,
+          "noise_fraction": 0.75,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.26107061421553057,
+          "bias_nats": -0.004484347749249107,
+          "rmse_nats": 0.005999779639425305,
+          "signed_rel_error_pct": -1.6886702911030003,
+          "replicates": [
+            0.2570846411868377,
+            0.26505658724422343
+          ]
+        },
+        {
+          "x_features": 256,
+          "informative_features": 16,
+          "noise_fraction": 0.9375,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.26107061421553057,
+          "bias_nats": -0.004484347749249107,
+          "rmse_nats": 0.005999779639425305,
+          "signed_rel_error_pct": -1.6886702911030003,
+          "replicates": [
+            0.2570846411868377,
+            0.26505658724422343
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 16,
+          "noise_fraction": 0.984375,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.26107061421553057,
+          "bias_nats": -0.004484347749249107,
+          "rmse_nats": 0.005999779639425305,
+          "signed_rel_error_pct": -1.6886702911030003,
+          "replicates": [
+            0.2570846411868377,
+            0.26505658724422343
+          ]
+        }
+      ],
       "copula": [
         {
           "x_features": 16,
@@ -9371,6 +9826,64 @@
       ]
     },
     "clayton": {
+      "compress-then-score": [
+        {
+          "x_features": 16,
+          "informative_features": 16,
+          "noise_fraction": 0.0,
+          "true_mi_nats": 0.43194562200144293,
+          "mean_mi_nats": 0.43106907676628803,
+          "bias_nats": -0.0008765452351548741,
+          "rmse_nats": 0.005687527767034606,
+          "signed_rel_error_pct": -0.2029295333735194,
+          "replicates": [
+            0.43668865331185774,
+            0.42544950022071837
+          ]
+        },
+        {
+          "x_features": 64,
+          "informative_features": 16,
+          "noise_fraction": 0.75,
+          "true_mi_nats": 0.43194562200144293,
+          "mean_mi_nats": 0.43183914485952707,
+          "bias_nats": -0.00010647714191586166,
+          "rmse_nats": 0.0056481711466454905,
+          "signed_rel_error_pct": -0.02465058944746197,
+          "replicates": [
+            0.43748631228400175,
+            0.4261919774350524
+          ]
+        },
+        {
+          "x_features": 256,
+          "informative_features": 16,
+          "noise_fraction": 0.9375,
+          "true_mi_nats": 0.43194562200144293,
+          "mean_mi_nats": 0.43183914485952707,
+          "bias_nats": -0.00010647714191586166,
+          "rmse_nats": 0.0056481711466454905,
+          "signed_rel_error_pct": -0.02465058944746197,
+          "replicates": [
+            0.43748631228400175,
+            0.4261919774350524
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 16,
+          "noise_fraction": 0.984375,
+          "true_mi_nats": 0.43194562200144293,
+          "mean_mi_nats": 0.43183914485952707,
+          "bias_nats": -0.00010647714191586166,
+          "rmse_nats": 0.0056481711466454905,
+          "signed_rel_error_pct": -0.02465058944746197,
+          "replicates": [
+            0.43748631228400175,
+            0.4261919774350524
+          ]
+        }
+      ],
       "copula": [
         {
           "x_features": 16,
@@ -10301,6 +10814,64 @@
       ]
     },
     "wrapped-von-mises": {
+      "compress-then-score": [
+        {
+          "x_features": 16,
+          "informative_features": 16,
+          "noise_fraction": 0.0,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.5581751259632999,
+          "bias_nats": -0.013380648481760515,
+          "rmse_nats": 0.013434917561852968,
+          "signed_rel_error_pct": -2.34109234479385,
+          "replicates": [
+            0.5593814659242335,
+            0.5569687860023663
+          ]
+        },
+        {
+          "x_features": 64,
+          "informative_features": 16,
+          "noise_fraction": 0.75,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.5486542046518985,
+          "bias_nats": -0.022901569793161936,
+          "rmse_nats": 0.022902176933493192,
+          "signed_rel_error_pct": -4.006882760549084,
+          "replicates": [
+            0.5488209658642964,
+            0.5484874434395006
+          ]
+        },
+        {
+          "x_features": 256,
+          "informative_features": 16,
+          "noise_fraction": 0.9375,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.5486542072668221,
+          "bias_nats": -0.02290156717823838,
+          "rmse_nats": 0.022902174308421036,
+          "signed_rel_error_pct": -4.006882303039307,
+          "replicates": [
+            0.5488209670759341,
+            0.54848744745771
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 16,
+          "noise_fraction": 0.984375,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.5486048215811392,
+          "bias_nats": -0.022950952863921237,
+          "rmse_nats": 0.022951970625585117,
+          "signed_rel_error_pct": -4.015522874596965,
+          "replicates": [
+            0.5488209655974517,
+            0.5483886775648267
+          ]
+        }
+      ],
       "copula": [
         {
           "x_features": 16,
@@ -11233,6 +11804,22 @@
   },
   "fixed_curves": {
     "independent": {
+      "compress-then-score": [
+        {
+          "x_features": 1024,
+          "informative_features": 0,
+          "noise_fraction": 1.0,
+          "true_mi_nats": 0.0,
+          "mean_mi_nats": -0.00031323005425035053,
+          "bias_nats": -0.00031323005425035053,
+          "rmse_nats": 0.0003132812976445852,
+          "signed_rel_error_pct": null,
+          "replicates": [
+            -0.00031889614357171126,
+            -0.0003075639649289898
+          ]
+        }
+      ],
       "copula": [
         {
           "x_features": 1024,
@@ -11491,6 +12078,92 @@
       ]
     },
     "student-t": {
+      "compress-then-score": [
+        {
+          "x_features": 1024,
+          "informative_features": 1024,
+          "noise_fraction": 0.0,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.20965566539714822,
+          "bias_nats": -0.05589929656763146,
+          "rmse_nats": 0.056282974362997895,
+          "signed_rel_error_pct": -21.049991366776016,
+          "replicates": [
+            0.21621629390285288,
+            0.20309503689144356
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 512,
+          "noise_fraction": 0.5,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.20551920051852918,
+          "bias_nats": -0.0600357614462505,
+          "rmse_nats": 0.06005336116598034,
+          "signed_rel_error_pct": -22.607659447242035,
+          "replicates": [
+            0.2069730006769338,
+            0.20406540036012455
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 256,
+          "noise_fraction": 0.75,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.2079371366589095,
+          "bias_nats": -0.057617825305870174,
+          "rmse_nats": 0.057760371349561995,
+          "signed_rel_error_pct": -21.69713752647257,
+          "replicates": [
+            0.21199259045121546,
+            0.20388168286660355
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 64,
+          "noise_fraction": 0.9375,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.2638928905782889,
+          "bias_nats": -0.001662071386490771,
+          "rmse_nats": 0.009735124770890185,
+          "signed_rel_error_pct": -0.625886021557831,
+          "replicates": [
+            0.2734850839151128,
+            0.25430069724146503
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 16,
+          "noise_fraction": 0.984375,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.2667979436285223,
+          "bias_nats": 0.0012429816637426483,
+          "rmse_nats": 0.004461171958351347,
+          "signed_rel_error_pct": 0.46806945520660387,
+          "replicates": [
+            0.2710824566493428,
+            0.2625134306077019
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 1,
+          "noise_fraction": 0.9990234375,
+          "true_mi_nats": 0.2655549619647797,
+          "mean_mi_nats": 0.2647774639904087,
+          "bias_nats": -0.0007774979743709609,
+          "rmse_nats": 0.0031251471258416114,
+          "signed_rel_error_pct": -0.29278231843925395,
+          "replicates": [
+            0.2678043504200597,
+            0.26175057756075776
+          ]
+        }
+      ],
       "copula": [
         {
           "x_features": 1024,
@@ -12869,6 +13542,92 @@
       ]
     },
     "clayton": {
+      "compress-then-score": [
+        {
+          "x_features": 1024,
+          "informative_features": 1024,
+          "noise_fraction": 0.0,
+          "true_mi_nats": 0.43194562200144315,
+          "mean_mi_nats": 0.368312946027892,
+          "bias_nats": -0.06363267597355113,
+          "rmse_nats": 0.0637342186948352,
+          "signed_rel_error_pct": -14.731640450181139,
+          "replicates": [
+            0.3719092192497329,
+            0.36471667280605113
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 512,
+          "noise_fraction": 0.5,
+          "true_mi_nats": 0.43194562200144315,
+          "mean_mi_nats": 0.3672743231063168,
+          "bias_nats": -0.06467129889512638,
+          "rmse_nats": 0.06470071903533503,
+          "signed_rel_error_pct": -14.972092689692849,
+          "replicates": [
+            0.36922525696131814,
+            0.3653233892513154
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 256,
+          "noise_fraction": 0.75,
+          "true_mi_nats": 0.43194562200144315,
+          "mean_mi_nats": 0.3681040190053969,
+          "bias_nats": -0.06384160299604627,
+          "rmse_nats": 0.06384322981833963,
+          "signed_rel_error_pct": -14.78000927529553,
+          "replicates": [
+            0.3685597826859887,
+            0.36764825532480505
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 64,
+          "noise_fraction": 0.9375,
+          "true_mi_nats": 0.43194562200144315,
+          "mean_mi_nats": 0.4259978761395332,
+          "bias_nats": -0.005947745861909937,
+          "rmse_nats": 0.006239867331691793,
+          "signed_rel_error_pct": -1.3769663492248718,
+          "replicates": [
+            0.4278847421865137,
+            0.42411101009255275
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 16,
+          "noise_fraction": 0.984375,
+          "true_mi_nats": 0.43194562200144315,
+          "mean_mi_nats": 0.4244919093972642,
+          "bias_nats": -0.007453712604178958,
+          "rmse_nats": 0.007873938188760064,
+          "signed_rel_error_pct": -1.7256136477646844,
+          "replicates": [
+            0.42195398287848596,
+            0.42702983591604243
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 1,
+          "noise_fraction": 0.9990234375,
+          "true_mi_nats": 0.43194562200144315,
+          "mean_mi_nats": 0.42790482444906824,
+          "bias_nats": -0.0040407975523749085,
+          "rmse_nats": 0.006030422981058023,
+          "signed_rel_error_pct": -0.935487558283762,
+          "replicates": [
+            0.42342844684310227,
+            0.4323812020550342
+          ]
+        }
+      ],
       "copula": [
         {
           "x_features": 1024,
@@ -14247,6 +15006,92 @@
       ]
     },
     "wrapped-von-mises": {
+      "compress-then-score": [
+        {
+          "x_features": 1024,
+          "informative_features": 1024,
+          "noise_fraction": 0.0,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.25648074013121447,
+          "bias_nats": -0.315075034313846,
+          "rmse_nats": 0.3150762198136793,
+          "signed_rel_error_pct": -55.12585969755291,
+          "replicates": [
+            0.257345057322232,
+            0.2556164229401969
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 512,
+          "noise_fraction": 0.5,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.2735922161092007,
+          "bias_nats": -0.29796355833585975,
+          "rmse_nats": 0.2981209520971122,
+          "signed_rel_error_pct": -52.13201784640544,
+          "replicates": [
+            0.263906144505016,
+            0.2832782877133855
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 256,
+          "noise_fraction": 0.75,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.2598742528213266,
+          "bias_nats": -0.31168152162373386,
+          "rmse_nats": 0.31176267474934194,
+          "signed_rel_error_pct": -54.53212714478376,
+          "replicates": [
+            0.25276127558405737,
+            0.2669872300585958
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 64,
+          "noise_fraction": 0.9375,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.460162360995484,
+          "bias_nats": -0.11139341344957646,
+          "rmse_nats": 0.11296519083666887,
+          "signed_rel_error_pct": -19.489508886115527,
+          "replicates": [
+            0.44138360222881534,
+            0.47894111976215265
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 16,
+          "noise_fraction": 0.984375,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.550057031583264,
+          "bias_nats": -0.021498742861796427,
+          "rmse_nats": 0.021825411266404905,
+          "signed_rel_error_pct": -3.7614426838168438,
+          "replicates": [
+            0.5538190300295783,
+            0.5462950331369497
+          ]
+        },
+        {
+          "x_features": 1024,
+          "informative_features": 1,
+          "noise_fraction": 0.9990234375,
+          "true_mi_nats": 0.5715557744450604,
+          "mean_mi_nats": 0.564113576942596,
+          "bias_nats": -0.007442197502464387,
+          "rmse_nats": 0.00755065050868371,
+          "signed_rel_error_pct": -1.3020947097753015,
+          "replicates": [
+            0.5653887316150176,
+            0.5628384222701746
+          ]
+        }
+      ],
       "copula": [
         {
           "x_features": 1024,
