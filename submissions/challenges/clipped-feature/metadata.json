@@ -1,0 +1,14 @@
+{
+  "id": "clipped-feature",
+  "name": "Continuous Activations with Clipped Feature",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations / Mixed-Type",
+  "summary": "An invertible softplus layer predicts a Gaussian feature clipped at \u00b11.",
+  "challenge": "Handle a continuous-vector/mixed-scalar feature without rank jitter.",
+  "truth_method": "Two Gaussian atom integrals + analytic interior KL",
+  "x_kind": "continuous",
+  "y_kind": "mixed",
+  "true_mi_nats": 0.3090963957255164,
+  "status": "pending",
+  "verified_by": null
+}

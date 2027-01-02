@@ -41,3 +41,15 @@ Use `--rankings vector-low-dim` to run a selected ranking separately or
 `--suites` to run individual suites. See the [new benchmark](../benchmarks/vector-low-dim.md).
 
 For AI-assisted or autonomous agent submissions, point your agent to [`AGENTS.md`](../AGENTS.md).
+
+## Challenge distribution types
+
+Challenge metadata may optionally declare `x_kind` and `y_kind` independently
+using `continuous`, `discrete-categorical`, `discrete-ordinal`, or `mixed`.
+Here `mixed` indicates atoms together with a continuous component, as in ReLU.
+The verifier checks each descriptor when present and the public challenge JSON
+includes it. The descriptors describe the population law. Estimators receive
+the paired arrays and a seed. Existing metadata without those fields remains valid.
+
+The [activation and mixed-type challenges](../benchmarks/neural-activations.md)
+use nominal integer codes for categorical features and remain pending and unranked.

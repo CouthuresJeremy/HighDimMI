@@ -67,6 +67,8 @@ Ridge copula, FlexCode, and conditional spline flow take a single-column block o
 
 ## Benchmarks
 
+The [proposed analytic neural activation and mixed-type MI challenges](benchmarks/neural-activations.md) cover ReLU atoms, activation masks, low-intrinsic-dimensional neural representations and categorical features with known population MI. They are unranked and do not change the existing leaderboard.
+
 The [full noise-sweep comparison](benchmarks/noise-sweeps-comparison.md) shows signed relative error for all 16 continuous estimators under additive and fixed-width noise.
 
 The [benchmark reproducibility guide](benchmarks/reproducibility.md) explains estimator coverage, CSV metrics, dataset fingerprints, figure regeneration, and release versions.

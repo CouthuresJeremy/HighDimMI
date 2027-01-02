@@ -204,6 +204,8 @@ def read_challenges(root: Path) -> list[dict[str, Any]]:
         meta = json.loads(path.read_text(encoding="utf-8"))
         if meta["status"] != "rejected":
             entry = {field: meta.get(field) for field in fields}
+            # Keep explicit distribution types when supplied by a challenge.
+            entry.update({field: meta[field] for field in ("x_kind", "y_kind") if field in meta})
             challenges.append({"folder": path.parent.name, **entry})
     return challenges
 

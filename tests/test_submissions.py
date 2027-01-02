@@ -52,6 +52,32 @@ class ChallengeSubmissionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "true_mi_nats"):
                 _verify(copy)
 
+    def test_verifier_rejects_unknown_challenge_kind(self):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "challenge"
+            shutil.copytree(ROOT / "submissions/templates/challenge_template", copy)
+            meta = json.loads((copy / "metadata.json").read_text(encoding="utf-8"))
+            meta["x_kind"] = "mixed"
+            meta["y_kind"] = "continuous"
+            (copy / "metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+            _verify(copy)
+            meta["y_kind"] = "unknown"
+            (copy / "metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "y_kind"):
+                _verify(copy)
+
+    def test_site_exports_optional_distribution_kinds(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "example"
+            path.mkdir()
+            (path / "metadata.json").write_text(json.dumps({
+                "id": "example", "status": "pending", "x_kind": "mixed",
+                "y_kind": "discrete-categorical",
+            }), encoding="utf-8")
+            [entry] = SITE_DATA.read_challenges(Path(folder))
+            self.assertEqual(entry["x_kind"], "mixed")
+            self.assertEqual(entry["y_kind"], "discrete-categorical")
+
     def test_site_lists_folders_and_hides_rejected_challenges(self):
         with tempfile.TemporaryDirectory() as folder:
             for name, status in (("shown", "pending"), ("hidden", "rejected")):

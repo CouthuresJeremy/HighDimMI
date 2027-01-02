@@ -1,0 +1,14 @@
+{
+  "id": "continuous-categorical",
+  "name": "Continuous Activations with Four Classes",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations / Mixed-Type",
+  "summary": "Softplus activations encode a latent Gaussian quartile passed through a symmetric noisy four-class channel.",
+  "challenge": "Estimate continuous-vector/nominal-multiclass MI invariant to category relabeling.",
+  "truth_method": "Closed-form four-class symmetric channel MI",
+  "x_kind": "continuous",
+  "y_kind": "discrete-categorical",
+  "true_mi_nats": 0.7987934300136831,
+  "status": "pending",
+  "verified_by": null
+}

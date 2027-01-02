@@ -1,0 +1,14 @@
+{
+  "id": "relu-paired",
+  "name": "Complementary ReLU Neurons",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "Two neurons encode positive and negative portions of a shared score, surrounded by independent ReLU nuisance neurons.",
+  "challenge": "Recover the jointly encoded signal despite a singular pair of activation coordinates.",
+  "truth_method": "Recoverability + Gaussian entropy difference",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.33667227663188276,
+  "status": "pending",
+  "verified_by": null
+}

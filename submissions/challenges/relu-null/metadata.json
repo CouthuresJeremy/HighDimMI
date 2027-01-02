@@ -1,0 +1,14 @@
+{
+  "id": "relu-null",
+  "name": "Independent ReLU Control",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "ReLU activations with an independent Gaussian scalar feature.",
+  "challenge": "Calibrate false positives when half of the values are tied at zero.",
+  "truth_method": "Independence",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.0,
+  "status": "pending",
+  "verified_by": null
+}

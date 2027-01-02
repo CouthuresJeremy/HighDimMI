@@ -1,0 +1,14 @@
+{
+  "id": "relu-mask-mixed",
+  "name": "ReLU Mask with Mixed Feature",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations / Mixed-Type",
+  "summary": "Activation status controls a zero-inflated lognormal scalar outcome via a noisy binary channel.",
+  "challenge": "Handle atoms on both sides without artificial jitter.",
+  "truth_method": "Closed-form binary symmetric channel MI",
+  "x_kind": "mixed",
+  "y_kind": "mixed",
+  "true_mi_nats": 0.4946319372140727,
+  "status": "pending",
+  "verified_by": null
+}

@@ -1,0 +1,14 @@
+{
+  "id": "clipped-gaussian",
+  "name": "Hard-Tanh Gaussian Channel",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "Hard clipping at \u00b11 creates two atoms and a continuous interior in each neuron.",
+  "challenge": "Recover MI under saturation with two probability masses.",
+  "truth_method": "Two Gaussian atom integrals + analytic interior KL",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.3090963957255164,
+  "status": "pending",
+  "verified_by": null
+}

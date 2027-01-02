@@ -1,0 +1,14 @@
+{
+  "id": "multilayer-low-rank",
+  "name": "Low-Intrinsic-Dimension ReLU Network",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "Two deterministic ReLU layers encode at most four Gaussian latent variables through a random orthonormal frame.",
+  "challenge": "Recover a signal from wide, redundant, singular-support representations without knowing the network weights.",
+  "truth_method": "Linear recoverability + Gaussian entropy difference",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.33667227663188276,
+  "status": "pending",
+  "verified_by": null
+}

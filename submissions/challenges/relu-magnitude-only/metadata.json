@@ -1,0 +1,14 @@
+{
+  "id": "relu-magnitude-only",
+  "name": "Magnitude-Only Sparse Activation",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "An independent Bernoulli gate masks a lognormal activation; only active magnitudes carry information.",
+  "challenge": "Distinguish the magnitude channel from an uninformative mask.",
+  "truth_method": "Chain rule + Gaussian entropy difference",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.08416806915797069,
+  "status": "pending",
+  "verified_by": null
+}

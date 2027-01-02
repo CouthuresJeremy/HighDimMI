@@ -1,0 +1,14 @@
+{
+  "id": "relu-mask-continuous",
+  "name": "ReLU Mask with Continuous Feature",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "Activation status encodes a fair bit that is transmitted through a noisy binary channel and uniform interval outcome.",
+  "challenge": "Detect dependence in the activation mask rather than in activation magnitude.",
+  "truth_method": "Closed-form binary symmetric channel MI",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.4946319372140727,
+  "status": "pending",
+  "verified_by": null
+}

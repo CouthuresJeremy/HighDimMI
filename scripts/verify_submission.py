@@ -49,6 +49,7 @@ REQUIRED_CHALLENGE_META = {
 }
 
 ALLOWED_STATUSES = {"pending", "verified", "verified_archived", "rejected"}
+CHALLENGE_KINDS = {"continuous", "discrete-categorical", "discrete-ordinal", "mixed"}
 
 # Limits in nats. Of the 16 published methods, all but histogram and MINE stay below
 # 0.052 on continuous nulls, and all stay below 0.033 when rows are reordered.
@@ -234,6 +235,12 @@ def verify_challenge(sub_dir: Path) -> None:
     missing = REQUIRED_CHALLENGE_META - set(meta.keys())
     if missing:
         raise ValueError(f"metadata.json missing required fields: {sorted(missing)}")
+
+    for field in ("x_kind", "y_kind"):
+        if field in meta and (
+            not isinstance(meta[field], str) or meta[field] not in CHALLENGE_KINDS
+        ):
+            raise ValueError(f"{field} must be one of {sorted(CHALLENGE_KINDS)}")
 
     mod = load_module(gen_path, f"challenge_{meta['id']}")
     if not hasattr(mod, "generate") or not callable(mod.generate):
