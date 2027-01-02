@@ -14,11 +14,12 @@ cd HighDimMI
 # 2. Copy the starter template
 cp -r submissions/templates/estimator_template submissions/estimators/my_method
 
-# 3. Edit estimator.py (your function) and metadata.json (your name or @handle)
+# 3. Edit estimator.py and select rankings in metadata.json
+#    Example for low-dimensional outcomes only: "rankings": ["vector-low-dim"]
 # 4. Run the local verifier (add --quick to skip the full-size null check)
 python scripts/verify_submission.py submissions/estimators/my_method
 
-# 5. (Optional) Run the 106 official datasets locally — otherwise the maintainer
+# 5. (Optional) Run the selected rankings locally — otherwise the maintainer
 #    can run them on GitHub Actions after reviewing your PR
 # python scripts/run_submission.py submissions/estimators/my_method
 
@@ -27,7 +28,7 @@ python scripts/verify_submission.py submissions/estimators/my_method
 const AGENT_PROMPT = `Clone https://github.com/CouthuresJeremy/HighDimMI and read AGENTS.md.
 Look at the hardest cases in site/src/generated/benchmark-data.json (separate-shear, local-copulas, rare-labels, and fixed-width with k=16 to 1024 at d_x=1024).
 Write a general-purpose MI estimator (no hard-coded test detection) in submissions/estimators/<slug>/ implementing estimate_mi(x, y, *, seed=0) -> float.
-Run \`python scripts/verify_submission.py submissions/estimators/<slug>\` (running \`run_submission.py\` locally is optional — the maintainer can run the full 106 datasets and fresh-seed check on GitHub Actions after review), and prepare a clean Pull Request.`;
+Run \`python scripts/verify_submission.py submissions/estimators/<slug>\` (running \`run_submission.py\` locally is optional — the maintainer can run the selected rankings and fresh-seed check on GitHub Actions after review), and prepare a clean Pull Request.`;
 
 export function SubmitPage() {
   const [copied, setCopied] = useState<string | null>(null);
@@ -71,7 +72,7 @@ export function SubmitPage() {
           {
             step: "Step 3",
             title: "Run Quick Checks",
-            desc: "verify_submission.py tests row order, tied outcomes, and null calibration. Running the full 106 datasets locally is optional.",
+            desc: "verify_submission.py tests row order, signal detection and null calibration. Running the selected rankings locally is optional.",
           },
           {
             step: "Step 4",
@@ -137,9 +138,9 @@ export function SubmitPage() {
             <li>Use only the arrays x and y. Never read case names or true MI.</li>
             <li>Keep signed outputs (do not artificially clip negative held-out scores to zero).</li>
             <li>
-              No need to run all 106 datasets locally unless you want to (or need a GPU): the
-              maintainer can run all four suites in parallel on GitHub Actions after reviewing your
-              PR.
+              Choose one or more entries in the metadata.json rankings list. Use vector-scalar
+              for 106 runs, vector-low-dim for 120 runs with 2, 4 or 8 outcomes, or vector-vector
+              for the 16-run comparison. The maintainer can run the selected suites after review.
             </li>
             <li>Add your name or GitHub handle, assumptions, and paper link in metadata.json.</li>
           </ul>

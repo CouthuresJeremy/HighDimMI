@@ -1,0 +1,14 @@
+{
+  "id": "relu-gaussian",
+  "name": "ReLU Gaussian Channel",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "Gaussian neuron scores censored at zero; half of each neuron's distribution is an atom.",
+  "challenge": "Recover MI despite tied zero activations.",
+  "truth_method": "Gaussian atom quadrature + analytic active-region KL",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.26252041431959783,
+  "status": "pending",
+  "verified_by": null
+}

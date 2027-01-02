@@ -5,6 +5,7 @@ from collections import Counter
 
 from ._benchmark_data import dataset_rows, sketch_distance
 from .benchmarks import run_benchmarks
+from . import low_dimensional_benchmarks as low
 from .model_benchmarks import MODEL_CASES, model_datasets
 from .multi_index_benchmarks import MULTI_INDEX_CASES, multi_index_datasets
 from .noise_benchmarks import (
@@ -51,6 +52,10 @@ RESULT_SUITES = {
         73,
         lambda seed: vector_vector_datasets(20_000, 1024, 16, 2, seed, VECTOR_CASES),
     ),
+    **{
+        suite: (f"benchmark-{suite}", low.SEED, lambda seed, p=pattern: low.datasets(p, seed))
+        for suite, pattern in zip(low.SUITES, low.PATTERNS)
+    },
 }
 MANIFEST_SUITES = (
     "benchmark",

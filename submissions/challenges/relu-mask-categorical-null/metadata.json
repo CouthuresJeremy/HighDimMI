@@ -1,0 +1,14 @@
+{
+  "id": "relu-mask-categorical-null",
+  "name": "Mixed-Categorical Null Control",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations / Mixed-Type",
+  "summary": "The same ReLU predictors and nominal class marginals as the mask challenge, but the bit is flipped with probability 0.5.",
+  "challenge": "Measure null calibration on heterogeneous variable types.",
+  "truth_method": "Independence",
+  "x_kind": "mixed",
+  "y_kind": "discrete-categorical",
+  "true_mi_nats": 0.0,
+  "status": "pending",
+  "verified_by": null
+}

@@ -13,6 +13,8 @@ HighDimMI is an open, reproducible benchmark and Python framework for developing
 
 ## Run HighDimMI
 
+The [continuous vector–vector benchmark](benchmarks/vector-low-dim.md) compares outcomes of width 2, 4 and 8 across 120 runs. Its [scores](site/public/data/vector-low-dim.csv) are separate from the vector–scalar ranking and the original 16-run vector comparison.
+
 Run these commands from the `HighDimMI` directory with Python 3.10 or later.
 
 ```sh
@@ -64,6 +66,8 @@ The continuous estimators assume independent paired observations and continuous 
 Ridge copula, FlexCode, and conditional spline flow take a single-column block on either side. They fit the empirical marginal ranks on training folds and report the held-out log-density gain in nats. A negative estimate can occur when the fitted conditional density predicts held-out outcomes worse than the marginal baseline. When measurements carry only ordering information, the original rank-based methods preserve monotone marginal transformations. Raw-value density fits and supervised projection methods can depend on the chosen coordinate scales and transforms.
 
 ## Benchmarks
+
+The [proposed analytic neural activation and mixed-type MI challenges](benchmarks/neural-activations.md) cover ReLU atoms, activation masks, low-intrinsic-dimensional neural representations and categorical features with known population MI. They are unranked and do not change the existing leaderboard.
 
 The [full noise-sweep comparison](benchmarks/noise-sweeps-comparison.md) shows signed relative error for all 16 continuous estimators under additive and fixed-width noise.
 

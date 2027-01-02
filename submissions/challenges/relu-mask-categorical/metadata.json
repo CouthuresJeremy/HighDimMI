@@ -1,0 +1,14 @@
+{
+  "id": "relu-mask-categorical",
+  "name": "ReLU Mask with Categorical Feature",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations / Mixed-Type",
+  "summary": "A sparse activation predicts a genuine noisy binary class represented by nominal integer codes.",
+  "challenge": "Estimate MI between a mixed activation block and a categorical outcome.",
+  "truth_method": "Closed-form binary symmetric channel MI",
+  "x_kind": "mixed",
+  "y_kind": "discrete-categorical",
+  "true_mi_nats": 0.4946319372140727,
+  "status": "pending",
+  "verified_by": null
+}

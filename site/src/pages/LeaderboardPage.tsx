@@ -33,6 +33,7 @@ import {
 import { MethodDrawer } from "../components/MethodDrawer";
 import { MathTex } from "../components/MathTex";
 import { HistoryChart } from "../components/HistoryChart";
+import { LowDimRanking } from "../components/LowDimRanking";
 import { assetHref, routeHref } from "../utils/routes";
 
 interface LeaderboardPageProps {
@@ -57,6 +58,8 @@ const SUITE_EXPLANATIONS: Record<SuiteTab, string> = {
     "Sparsity test: total width stays fixed at 1,024 features while the exact same signal is squeezed into fewer columns (1,024 down to 1).",
   "vector-vector":
     "Dedicated Vector-Vector track (1,024 X features paired with 16 Y features, 8 exact-MI cases): tests vector-capable estimators on multi-dimensional concepts, nonlinear bijections, and high-MI subspaces. Scalar-Y-only methods are listed as N/A without affecting their Overall score.",
+  "vector-low-dim":
+    "Continuous vector–vector MI with 2, 4 or 8 outcomes. Each of the four dependence patterns has equal weight in the default score. Every method covers 120 runs.",
   frontier:
     "Best individual estimator on each test case across Fitted Models, Hard & Multi-Index, and Vector-Vector, showing that no single method wins on every distribution.",
 };
@@ -276,7 +279,7 @@ export function LeaderboardPage({
               {data.meta.total_evaluations.toLocaleString()}
             </div>
             <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-              {data.meta.suite_count} suites · 106 core + {data.meta.vector_coverage_expected} vec-vec
+              106 scalar · 120 low-dimensional · {data.meta.vector_coverage_expected} other vector runs
             </div>
           </div>
           <div className="p-3.5 rounded-xl subtle-panel">
@@ -285,7 +288,7 @@ export function LeaderboardPage({
             </div>
             <div className="font-mono-num text-2xl font-semibold mt-1">1,024 × 20k</div>
             <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-              Scalar Y &amp; Vector Y (<MathTex latex="d_y = 16" />)
+              Scalar Y &amp; Vector Y (<MathTex latex="d_y = 2, 4, 8, 16" />)
             </div>
           </div>
           <div className="p-3.5 rounded-xl subtle-panel">
@@ -309,12 +312,13 @@ export function LeaderboardPage({
           <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl subtle-panel">
             {(
               [
-                { id: "overall", label: "Overall" },
+                { id: "overall", label: "Vector–Scalar" },
+                { id: "vector-low-dim", label: "Vector–Vector (2, 4, 8)" },
+                { id: "vector-vector", label: "Vector–Vector (16)" },
                 { id: "fitted-models", label: "Fitted Models (9)" },
                 { id: "multi-index", label: "Hard & Multi-Index (9)" },
                 { id: "additive-noise", label: "Additive Noise" },
                 { id: "fixed-width", label: "Fixed Width" },
-                { id: "vector-vector", label: "Vector-Vector (8)" },
                 { id: "frontier", label: "Per-Case Frontier" },
               ] as Array<{ id: SuiteTab; label: string }>
             ).map((tab) => {
@@ -342,7 +346,7 @@ export function LeaderboardPage({
 
           {/* Right controls: Aggregation + Unit Toggle */}
           <div className="flex flex-wrap items-center gap-3">
-            {suiteTab === "overall" && (
+            {(suiteTab === "overall" || suiteTab === "vector-low-dim") && (
               <div className="flex items-center gap-1.5 text-xs">
                 <span className="text-[var(--ink-muted)]">Aggregation:</span>
                 <select
@@ -422,13 +426,12 @@ export function LeaderboardPage({
               ) : (
                 <>
                   <strong>
-                    Continuous Proficiency Scale (Linfoot <MathTex latex="\rho_I" />):
+                    Linfoot correlation (<MathTex latex="\rho_I" />):
                   </strong>{" "}
                   Shows MI estimates and true values on the invariant <MathTex latex="[0, 1]" />{" "}
                   scale <MathTex latex="\rho_I(X;Y) = \sqrt{1 - e^{-2I(X;Y)}}" /> (0 = independent,
-                  1 = deterministic, matches <MathTex latex="|\rho|" /> for Gaussians). This is the
-                  continuous version of Theil&apos;s discrete proficiency{" "}
-                  <MathTex latex="U(Y \mid X) = I(X;Y) / H(Y)" />. Ranking errors stay in nats.
+                  1 = deterministic, matches <MathTex latex="|\rho|" /> for scalar Gaussian pairs).
+                  Ranking errors stay in nats.
                 </>
               )}
             </p>
@@ -436,7 +439,8 @@ export function LeaderboardPage({
         )}
 
         {/* Family filter pills + Null-Calibrated Only toggle */}
-        {suiteTab !== "frontier" && (
+        {suiteTab !== "frontier" && suiteTab !== "vector-low-dim" &&
+          !(suiteTab === "vector-vector" && data.vector_only.length) && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {families.map((fam) => {
@@ -474,7 +478,41 @@ export function LeaderboardPage({
         )}
 
         {/* Main Content: Table OR Per-Case Frontier */}
-        {suiteTab === "frontier" ? (
+        {suiteTab === "vector-low-dim" ? (
+          <LowDimRanking entries={data.low_dim_leaderboard} aggregation={aggregation} unit={unit} />
+        ) : suiteTab === "vector-vector" && data.vector_only.length ? (
+          <div className="surface-card rounded-xl p-4 overflow-x-auto">
+            <table className="text-sm w-full text-right">
+              <thead>
+                <tr>
+                  <th className="text-left p-2">Rank</th>
+                  <th className="text-left p-2">Method</th>
+                  <th className="p-2">RMSE ({eLabel})</th>
+                  <th className="p-2">Null RMSE ({eLabel})</th>
+                  <th className="p-2">Coverage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ...data.vector_only,
+                  ...data.leaderboard.filter(m => m.vector_vector_supported).map(m => ({
+                    method: m.method, name: m.name,
+                    rmse_nats: m.vector_vector_rmse_nats!,
+                    null_rmse_nats: m.vector_vector_null_rmse_nats!,
+                  })),
+                ].sort((a, b) => a.rmse_nats - b.rmse_nats).map((m, i) => (
+                  <tr key={m.method} className="border-t border-[var(--border-hairline)]">
+                    <td className="p-2 text-left">{i + 1}</td>
+                    <th scope="row" className="p-2 text-left">{m.name}</th>
+                    <td className="p-2">{formatNum(convertErrorScale(m.rmse_nats, unit))}</td>
+                    <td className="p-2">{formatNum(convertErrorScale(m.null_rmse_nats, unit))}</td>
+                    <td className="p-2">{data.meta.vector_coverage_expected}/{data.meta.vector_coverage_expected}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : suiteTab === "frontier" ? (
           <div className="space-y-8">
             <div className="space-y-3">
               <h2 className="font-editorial text-2xl font-semibold">
@@ -1025,6 +1063,8 @@ export function LeaderboardPage({
           </div>
         )}
 
+        {suiteTab !== "vector-low-dim" && suiteTab !== "vector-vector" && (
+        <>
         {/* Historical Performance Across the Ages (visible right on the main page!) */}
         <div className="surface-card rounded-2xl p-5 sm:p-6">
           <HistoryChart
@@ -1073,6 +1113,8 @@ export function LeaderboardPage({
             </p>
           </div>
         </div>
+        </>
+        )}
       </section>
 
       <MethodDrawer

@@ -1,0 +1,14 @@
+{
+  "id": "relu-rare",
+  "name": "Rare ReLU Activations",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "Gaussian scores censored at their 99th percentile.",
+  "challenge": "Distinguish a small nonzero MI from null bias under 99% zero activations.",
+  "truth_method": "Gaussian atom quadrature + analytic active-region KL",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.019203439203620158,
+  "status": "pending",
+  "verified_by": null
+}

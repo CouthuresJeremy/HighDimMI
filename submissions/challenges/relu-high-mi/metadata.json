@@ -1,0 +1,14 @@
+{
+  "id": "relu-high-mi",
+  "name": "Strong ReLU Gaussian Channel",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "A ReLU neuron retains part of a stronger Gaussian channel (rho=0.95).",
+  "challenge": "Measure genuine information loss under censoring at higher MI.",
+  "truth_method": "Gaussian atom quadrature + analytic active-region KL",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.8164450471965379,
+  "status": "pending",
+  "verified_by": null
+}

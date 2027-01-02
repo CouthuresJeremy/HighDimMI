@@ -19,6 +19,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
+from rankings import selected_suites  # noqa: E402
+import _low_dim_protocol as low  # noqa: E402
+
 BENCHMARKS_DIR = ROOT / "benchmarks"
 DATA_DIR = ROOT / "data"
 CHALLENGES_DIR = ROOT / "submissions" / "challenges"
@@ -33,6 +37,7 @@ SUITE_FILES = {
     "multi-index": BENCHMARKS_DIR / "multi-index.csv",
 }
 VECTOR_VECTOR_FILE = BENCHMARKS_DIR / "vector-vector.csv"
+LOW_DIM_FILE = BENCHMARKS_DIR / "vector-low-dim.csv"
 
 # Metadata shown on the site for a ranked submission.
 RANKED_META = (
@@ -199,6 +204,8 @@ def read_challenges(root: Path) -> list[dict[str, Any]]:
         meta = json.loads(path.read_text(encoding="utf-8"))
         if meta["status"] != "rejected":
             entry = {field: meta.get(field) for field in fields}
+            # Keep explicit distribution types when supplied by a challenge.
+            entry.update({field: meta[field] for field in ("x_kind", "y_kind") if field in meta})
             challenges.append({"folder": path.parent.name, **entry})
     return challenges
 
@@ -214,12 +221,67 @@ def _dataset_truths(
     return {tuple(r[f] for f in fields): r["true_mi_nats"] for r in rows}
 
 
+def low_dim_references(suite: str) -> dict[tuple[Any, ...], float]:
+    """Derive coverage from the protocol independently of any estimator results."""
+    pattern = low.PATTERNS[low.SUITES.index(suite)]
+    return {
+        (case, rep, low.SEED, low.SAMPLES, low.PREDICTORS, width, None): truth
+        for case, width, truth in low.conditions(pattern)
+        for rep in range(low.REPEATS)
+    }
+
+
+def low_dim_leaderboard(rows_by_suite, method_meta):
+    """Score only complete low-dimensional submissions, independently of scalar coverage."""
+    results = []
+    methods = sorted({row["method"] for suite in low.SUITES for row in rows_by_suite[suite]})
+    for method in methods:
+        meta = method_meta[method]
+        suites = {}
+        cases = []
+        for suite, pattern in zip(low.SUITES, low.PATTERNS):
+            rows = [r for r in rows_by_suite[suite] if r["method"] == method]
+            expected = low_dim_references(suite)
+            actual = _dataset_truths(rows)
+            if len(rows) != len(expected) or actual.keys() != expected.keys():
+                raise ValueError(f"{method}: incomplete or mismatched {suite} coverage")
+            if any(abs(actual[key] - truth) > 1e-12 for key, truth in expected.items()):
+                raise ValueError(f"{method}: {suite} true MI differs from the benchmark")
+            suites[pattern] = rmse([row["error_nats"] for row in rows])
+            for case, width, truth in low.conditions(pattern):
+                matched = [row for row in rows if row["case"] == case]
+                cases.append({
+                    "pattern": pattern,
+                    "family": case.split("-")[0],
+                    "width": width,
+                    "true_mi_nats": truth,
+                    "mean_mi_nats": mean([row["mi_nats"] for row in matched]),
+                    "rmse_nats": rmse([row["error_nats"] for row in matched]),
+                })
+        scores = list(suites.values())
+        results.append({
+            "method": method,
+            "name": meta["name"],
+            "author": meta.get("author", "Unknown"),
+            "coverage_count": len(cases) * low.REPEATS,
+            "equal_suite_rmse_nats": math.sqrt(mean([value**2 for value in scores])),
+            "geom_mean_rmse_nats": math.prod(scores) ** (1 / len(scores)),
+            "max_suite_rmse_nats": max(scores),
+            "suite_rmse_nats": suites,
+            "cases": cases,
+        })
+    return sorted(results, key=lambda row: row["equal_suite_rmse_nats"])
+
+
 def _read_fresh_summary(
     folder: Path,
     method_id: str,
     official: dict[str, list[dict[str, Any]]],
+    selected: set[str],
+    *,
+    legacy: bool,
 ) -> dict[str, Any] | None:
-    """Validate optional fresh_results.csv and compute its Equal-Suite RMSE."""
+    """Validate fresh results for selected suites and report the scalar score when available."""
     fresh_path = folder / "fresh_results.csv"
     if not fresh_path.exists():
         return None
@@ -228,15 +290,25 @@ def _read_fresh_summary(
         for rows in official.values()
         for r in rows
     }
+    official_seeds.update(low.SEED + r for r in range(low.REPEATS))
     suite_mses: list[float] = []
     fresh_seeds: set[int] = set()
-    for suite in SUITE_FILES:
+    with fresh_path.open(encoding="utf-8", newline="") as file:
+        found = {row["suite"] for row in csv.DictReader(file)}
+    if legacy:
+        selected = set(SUITE_FILES) | (found & {"vector-vector"})
+    unexpected = found - selected
+    if unexpected:
+        raise ValueError(f"{folder.name}: unselected fresh suites {sorted(unexpected)}")
+    for suite in official:
+        if suite not in selected:
+            continue
         rows = read_suite_rows(suite, fresh_path, combined=True)
         if {r["method"] for r in rows} - {method_id}:
             raise ValueError(f"{folder.name}: fresh_results.csv names another method")
         expected = _dataset_truths(official[suite], include_seed=False)
         actual = _dataset_truths(rows, include_seed=False)
-        if actual.keys() != expected.keys():
+        if len(rows) != len(expected) or actual.keys() != expected.keys():
             raise ValueError(
                 f"{folder.name}: fresh_results.csv {suite} must cover all "
                 f"{len(expected)} conditions"
@@ -250,12 +322,51 @@ def _read_fresh_summary(
                 raise ValueError(
                     f"{folder.name}: fresh_results.csv seed {s} overlaps official seeds"
                 )
-        errs = [r["error_nats"] for r in rows]
-        suite_mses.append(sum(e * e for e in errs) / len(errs))
+        if suite in SUITE_FILES:
+            errs = [r["error_nats"] for r in rows]
+            suite_mses.append(sum(e * e for e in errs) / len(errs))
+    if not suite_mses:
+        return None
     return {
         "fresh_equal_suite_rmse_nats": math.sqrt(sum(suite_mses) / len(suite_mses)),
         "fresh_seed": min(fresh_seeds) if fresh_seeds else None,
     }
+
+
+def verify_results(folder, meta, official):
+    """Check all saved rows against the selected rankings and authoritative references."""
+    results = folder / "results.csv"
+    saved_rows = {suite: [] for suite in official}
+    selected = set(selected_suites(meta))
+    with results.open(encoding="utf-8", newline="") as file:
+        found = {row["suite"] for row in csv.DictReader(file)}
+    if found - set(official):
+        raise ValueError(f"{folder.name}: unknown suites {sorted(found - set(official))}")
+    if "rankings" in meta and found - selected:
+        raise ValueError(f"{folder.name}: results include unselected suites {sorted(found - selected)}")
+    if "rankings" not in meta and found.intersection(low.SUITES):
+        raise ValueError(f"{folder.name}: select vector-low-dim in rankings")
+    for suite, official_rows in official.items():
+        if suite not in selected and not (suite == "vector-vector" and "rankings" not in meta):
+            continue
+        rows = read_suite_rows(suite, results, combined=True)
+        if suite == "vector-vector" and not rows and "rankings" not in meta:
+            continue
+        if {r["method"] for r in rows} - {meta["id"]}:
+            raise ValueError(f"{folder.name}: results.csv names another method")
+        expected = (
+            low_dim_references(suite) if suite in low.SUITES else _dataset_truths(official_rows)
+        )
+        actual = _dataset_truths(rows)
+        if len(rows) != len(expected) or actual.keys() != expected.keys():
+            raise ValueError(
+                f"{folder.name}: {suite} results must cover exactly the "
+                f"{len(expected)} official datasets"
+            )
+        if any(abs(actual[key] - truth) > 1e-9 for key, truth in expected.items()):
+            raise ValueError(f"{folder.name}: {suite} true MI differs from the benchmark")
+        saved_rows[suite].extend(rows)
+    return saved_rows
 
 
 def read_estimators(
@@ -263,8 +374,7 @@ def read_estimators(
 ) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]], dict[str, dict[str, Any]]]:
     """Read verified estimator submissions: catalog entries, result rows, and fresh summaries.
 
-    Results must cover the official datasets of every ranked suite. The vector-vector
-    track and fresh_results.csv are optional. Pending and rejected submissions are not ranked.
+    Require full coverage within each selected ranking. Legacy vector results are optional.
     """
     entries: list[dict[str, Any]] = []
     rows_by_suite: dict[str, list[dict[str, Any]]] = {suite: [] for suite in official}
@@ -288,22 +398,13 @@ def read_estimators(
                 f"{folder.name} is verified but has no results.csv; run "
                 f"scripts/run_submission.py on it"
             )
-        for suite, official_rows in official.items():
-            rows = read_suite_rows(suite, results, combined=True)
-            if suite == "vector-vector" and not rows:
-                continue
-            if {r["method"] for r in rows} - {meta["id"]}:
-                raise ValueError(f"{folder.name}: results.csv names another method")
-            expected, actual = _dataset_truths(official_rows), _dataset_truths(rows)
-            if actual.keys() != expected.keys():
-                raise ValueError(
-                    f"{folder.name}: {suite} results must cover exactly the "
-                    f"{len(expected)} official datasets"
-                )
-            if any(abs(actual[key] - truth) > 1e-9 for key, truth in expected.items()):
-                raise ValueError(f"{folder.name}: {suite} true MI differs from the benchmark")
+        selected = set(selected_suites(meta))
+        verified = verify_results(folder, meta, official)
+        for suite, rows in verified.items():
             rows_by_suite[suite].extend(rows)
-        fresh_summary = _read_fresh_summary(folder, meta["id"], official)
+        fresh_summary = _read_fresh_summary(
+            folder, meta["id"], official, selected, legacy="rankings" not in meta
+        )
         if fresh_summary is not None:
             fresh_by_method[meta["id"]] = fresh_summary
         entries.append(
@@ -319,6 +420,16 @@ def read_estimators(
     return entries, rows_by_suite, fresh_by_method
 
 
+def official_rows():
+    rows = {
+        suite_id: read_suite_rows(suite_id, path)
+        for suite_id, path in (*SUITE_FILES.items(), ("vector-vector", VECTOR_VECTOR_FILE))
+    }
+    for suite in low.SUITES:
+        rows[suite] = read_suite_rows(suite, LOW_DIM_FILE, combined=True)
+    return rows
+
+
 def build_payload() -> dict[str, Any]:
     literature = json.loads((DATA_DIR / "literature.json").read_text(encoding="utf-8"))
     methods_catalog = json.loads((DATA_DIR / "methods_catalog.json").read_text(encoding="utf-8"))
@@ -327,10 +438,7 @@ def build_payload() -> dict[str, Any]:
     )
     method_meta = {m["id"]: m for m in methods_catalog["methods"]}
 
-    rows_by_suite = {
-        suite_id: read_suite_rows(suite_id, path)
-        for suite_id, path in (*SUITE_FILES.items(), ("vector-vector", VECTOR_VECTOR_FILE))
-    }
+    rows_by_suite = official_rows()
     submitted, submitted_rows, fresh_by_method = read_estimators(
         ESTIMATORS_DIR, rows_by_suite, set(method_meta)
     )
@@ -341,6 +449,7 @@ def build_payload() -> dict[str, Any]:
     all_rows = [row for suite_id in SUITE_FILES for row in rows_by_suite[suite_id]]
     vector_rows = rows_by_suite["vector-vector"]
     vector_methods_seen = {r["method"] for r in vector_rows}
+    low_dim = low_dim_leaderboard(rows_by_suite, method_meta)
 
     methods_seen = sorted({r["method"] for r in all_rows})
     missing_meta = [m for m in methods_seen if m not in method_meta]
@@ -597,16 +706,16 @@ def build_payload() -> dict[str, Any]:
     vector_vector_matrix: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     vector_vector_frontier: list[dict[str, Any]] = []
     vv_null_by_method = {
-        row["method"]: row["vector_vector_null_rmse_nats"] for row in leaderboard
+        method: rmse([r["error_nats"] for r in vector_rows
+                      if r["method"] == method and r["true_mi_nats"] == 0])
+        for method in vector_methods_seen
     }
 
     for case_info in benchmarks_catalog["vector_vector_cases"]:
         c_id = case_info["id"]
         best_entry = None
         best_cal_entry = None
-        for m_id in methods_seen:
-            if m_id not in vector_methods_seen:
-                continue
+        for m_id in sorted(vector_methods_seen):
             c_rows = [r for r in vector_rows if r["method"] == m_id and r["case"] == c_id]
             est_vals = [r["mi_nats"] for r in c_rows]
             err_vals = [r["error_nats"] for r in c_rows]
@@ -763,18 +872,26 @@ def build_payload() -> dict[str, Any]:
             "protocol_status": "Public Development Benchmark",
             "snapshot_date": "2027-01-02",
             "maintainer": "Jeremy Couthures",
-            "total_evaluations": len(all_rows) + len(vector_rows),
+            "total_evaluations": len(all_rows) + len(vector_rows) + sum(r["coverage_count"] for r in low_dim),
+            "low_dim_evaluations": sum(r["coverage_count"] for r in low_dim),
             "core_evaluations": len(all_rows),
             "vector_vector_evaluations": len(vector_rows),
             "method_count": len(leaderboard),
             "vector_method_count": len(vector_methods_seen),
-            "suite_count": 5,
+            "suite_count": 5 + len(low.SUITES),
             "replicates_per_condition": 2,
             "coverage_expected": EXPECTED_COVERAGE,
             "vector_coverage_expected": EXPECTED_VECTOR_COVERAGE,
             "manifest": manifest_summary,
         },
         "leaderboard": leaderboard,
+        "low_dim_leaderboard": low_dim,
+        "vector_only": [
+            {"method": method, "name": method_meta[method]["name"],
+             "rmse_nats": rmse([r["error_nats"] for r in vector_rows if r["method"] == method]),
+             "null_rmse_nats": vv_null_by_method[method]}
+            for method in sorted(vector_methods_seen - set(methods_seen))
+        ],
         "historical_points": historical_points,
         "case_order": case_order,
         "fitted_matrix": {m: dict(v) for m, v in fitted_matrix.items()},
@@ -880,6 +997,14 @@ def main() -> int:
         writer.writeheader()
         for row in payload["leaderboard"]:
             writer.writerow(row)
+
+    with (PUBLIC_DATA_DIR / "vector-low-dim.csv").open("w", encoding="utf-8", newline="") as f:
+        fields = ["rank", "method", "name", "author", "coverage_count", "equal_suite_rmse_nats",
+                  "geom_mean_rmse_nats", "max_suite_rmse_nats", *low.PATTERNS]
+        writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        for rank, row in enumerate(payload["low_dim_leaderboard"], 1):
+            writer.writerow({"rank": rank, **row, **row["suite_rmse_nats"]})
 
     print(
         f"[OK] Wrote {SITE_OUT.relative_to(ROOT)} and public CSV/JSON "

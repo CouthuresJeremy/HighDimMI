@@ -1,0 +1,14 @@
+{
+  "id": "relu-sparse",
+  "name": "Sparse ReLU Channel",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "Gaussian scores censored at their 90th percentile.",
+  "challenge": "Recover information when only 10% of neurons' observations are active.",
+  "truth_method": "Gaussian atom quadrature + analytic active-region KL",
+  "x_kind": "mixed",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.10332647257781635,
+  "status": "pending",
+  "verified_by": null
+}

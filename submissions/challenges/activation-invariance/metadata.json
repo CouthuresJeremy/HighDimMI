@@ -1,0 +1,14 @@
+{
+  "id": "activation-invariance",
+  "name": "Invertible Activation Invariance",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations",
+  "summary": "A dense Gaussian score is encoded after softplus and leaky-ReLU transformations.",
+  "challenge": "Test MI invariance to strictly increasing neural activations.",
+  "truth_method": "Invertibility + Gaussian entropy difference",
+  "x_kind": "continuous",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.33667227663188276,
+  "status": "pending",
+  "verified_by": null
+}

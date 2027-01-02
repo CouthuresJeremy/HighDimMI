@@ -1,0 +1,14 @@
+{
+  "id": "binary-activation-gaussian",
+  "name": "Binary Threshold Activation with Gaussian Feature",
+  "author": "ChatGPT (AI-assisted contribution)",
+  "family": "Neural Activations / Mixed-Type",
+  "summary": "Threshold neurons retain only Gaussian signs while the scalar feature follows a continuous Gaussian channel.",
+  "challenge": "Estimate discrete-vector/continuous-scalar MI without treating the bits as continuous ranks.",
+  "truth_method": "Two symmetric Gaussian atom integrals",
+  "x_kind": "discrete-ordinal",
+  "y_kind": "continuous",
+  "true_mi_nats": 0.18836855200731287,
+  "status": "pending",
+  "verified_by": null
+}
