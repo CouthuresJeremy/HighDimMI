@@ -22,7 +22,10 @@ export function LowDimRanking({ entries, aggregation, unit }: {
 }) {
   const key = scoreKeys[aggregation];
   const ordered = [...entries].sort((a, b) => a[key] - b[key]);
-  const error = (value: number) => formatNum(convertErrorScale(value, unit));
+  const error = (value: number) => {
+    const scaled = convertErrorScale(value, unit);
+    return scaled > 0 && scaled < 0.0001 ? scaled.toExponential(2) : formatNum(scaled);
+  };
   const mi = (value: number) => formatNum(convertMiValue(value, unit));
 
   return (
