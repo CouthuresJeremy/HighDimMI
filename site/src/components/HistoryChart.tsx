@@ -773,7 +773,7 @@ export function HistoryChart({
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent-primary)] inline-block" />
-          HighDimMI fitted-model method
+          HighDimMI / Community method
         </span>
       </div>
     </div>

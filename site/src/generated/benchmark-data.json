@@ -99,7 +99,7 @@
       "family": "Variational / Sufficient Dimension Reduction",
       "origin": "Community Submission (AI-assisted)",
       "author": "Jeremy Couthures, Anthony Couthures",
-      "author_handle": "",
+      "author_handle": "@CouthuresJeremy",
       "supported_shapes": "Vector-scalar",
       "rank_invariant": true,
       "verification_status": "verified",

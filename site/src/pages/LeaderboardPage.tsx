@@ -802,6 +802,11 @@ export function LeaderboardPage({
                             <span className="font-mono-num">{row.method}</span>
                             <span>·</span>
                             <span>{row.family}</span>
+                            {row.origin.toLowerCase().includes("ai-assisted") && (
+                              <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-500/20">
+                                AI-assisted
+                              </span>
+                            )}
                           </div>
                           {/* Show author & year inline on mobile screens */}
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 pl-4 text-[11px] sm:hidden">
@@ -821,9 +826,14 @@ export function LeaderboardPage({
                               >
                                 {row.author_handle}
                               </a>
-                            ) : (
+                            ) : row.origin === "Literature Baseline" ||
+                              row.author_handle === "literature" ? (
                               <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded subtle-panel text-[var(--ink-muted)]">
                                 Literature
+                              </span>
+                            ) : (
+                              <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded subtle-panel text-[var(--ink-muted)]">
+                                Community
                               </span>
                             )}
                           </div>
@@ -833,7 +843,7 @@ export function LeaderboardPage({
                           <div className="text-xs font-medium text-[var(--ink-primary)]">
                             {row.author}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1.5">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                             <span className="font-mono-num text-[10px] text-[var(--ink-muted)]">
                               {row.year}
                             </span>
@@ -847,9 +857,14 @@ export function LeaderboardPage({
                               >
                                 {row.author_handle}
                               </a>
-                            ) : (
+                            ) : row.origin === "Literature Baseline" ||
+                              row.author_handle === "literature" ? (
                               <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded subtle-panel text-[var(--ink-muted)]">
                                 Literature
+                              </span>
+                            ) : (
+                              <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded subtle-panel text-[var(--ink-muted)]">
+                                Community
                               </span>
                             )}
                           </div>
