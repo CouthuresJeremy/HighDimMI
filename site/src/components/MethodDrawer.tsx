@@ -121,9 +121,32 @@ export function MethodDrawer({
             <div className="font-mono-num text-lg font-semibold mt-0.5">
               {entry.coverage_count}/{entry.coverage_expected}
             </div>
-            <div className="text-[10px] text-[var(--ink-muted)]">100% wide suites</div>
+            <div className="text-[10px] text-[var(--ink-muted)]">
+              {entry.wall_time_s !== null ? `Median ${entry.wall_time_s.toFixed(1)}s/ds` : "100% wide suites"}
+            </div>
           </div>
         </div>
+
+        {entry.fresh_equal_suite_rmse_nats !== null && entry.fresh_delta_nats !== null && (
+          <div className="px-3.5 py-2.5 rounded-lg border border-emerald-500/25 bg-emerald-500/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-[var(--ink-primary)]">
+              Fresh-Seed Generalization (seed{" "}
+              <span className="font-mono-num">{entry.fresh_seed}</span>)
+            </span>
+            <span className="font-mono-num text-[var(--ink-secondary)]">
+              {formatNum(convertErrorScale(entry.fresh_equal_suite_rmse_nats, unit), 4)} {eLabel}{" "}
+              <span
+                className={
+                  Math.abs(entry.fresh_delta_nats) <= 0.02
+                    ? "text-[var(--accent-verified)] font-semibold"
+                    : "text-amber-700 dark:text-amber-400 font-semibold"
+                }
+              >
+                ({formatSigned(convertErrorScale(entry.fresh_delta_nats, unit), 4)})
+              </span>
+            </span>
+          </div>
+        )}
 
         {/* Scientific notes */}
         <div className="space-y-3 text-sm leading-relaxed text-[var(--ink-secondary)]">

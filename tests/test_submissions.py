@@ -349,6 +349,46 @@ class EstimatorRankingTests(unittest.TestCase):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
                 self.build(**options)
 
+    def test_ingests_wall_time_and_fresh_results_and_rejects_overlapping_fresh_seed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.submit(
+                folder,
+                edit=lambda rows: [{**r, "wall_time_s": "4.5"} for r in rows],
+            )
+            fresh_rows = [
+                {**row, "method": "demo", "seed": 2027, "wall_time_s": "4.2"}
+                for suite in SITE_DATA.SUITE_FILES
+                for row in self.official[suite]
+                if row["method"] == "gaussian"
+            ]
+            fresh_path = Path(folder) / "demo" / "fresh_results.csv"
+            with fresh_path.open("w", encoding="utf-8", newline="") as file:
+                writer = csv.DictWriter(file, fresh_rows[0].keys())
+                writer.writeheader()
+                writer.writerows(fresh_rows)
+            with (
+                patch.object(SITE_DATA, "ESTIMATORS_DIR", Path(folder)),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                payload = SITE_DATA.build_payload()
+            by_method = {row["method"]: row for row in payload["leaderboard"]}
+            self.assertEqual(by_method["demo"]["wall_time_s"], 4.5)
+            self.assertEqual(by_method["demo"]["fresh_seed"], 2027)
+            self.assertAlmostEqual(by_method["demo"]["fresh_delta_nats"], 0.0, places=12)
+
+            # Overlapping official seed in fresh_results.csv must be rejected.
+            bad_rows = [{**r, "seed": 41} for r in fresh_rows]
+            with fresh_path.open("w", encoding="utf-8", newline="") as file:
+                writer = csv.DictWriter(file, bad_rows[0].keys())
+                writer.writeheader()
+                writer.writerows(bad_rows)
+            with (
+                patch.object(SITE_DATA, "ESTIMATORS_DIR", Path(folder)),
+                contextlib.redirect_stdout(io.StringIO()),
+                self.assertRaisesRegex(ValueError, "overlaps official seeds"),
+            ):
+                SITE_DATA.build_payload()
+
 
 if __name__ == "__main__":
     unittest.main()

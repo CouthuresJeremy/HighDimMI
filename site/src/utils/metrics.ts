@@ -75,14 +75,23 @@ export function getNullRmseForSuite(entry: LeaderboardEntry, suite: SuiteTab): n
 }
 
 export const FAMILY_COLORS: Record<string, string> = {
+  "Variational / Sufficient Dimension Reduction": "#0d9488",
   "Analytical Fitted Model": "#2546d0",
   "Conditional Density": "#0f7a53",
+  "Density Ratio / Classifier": "#ea580c",
+  "Latent / Representation": "#4f46e5",
   "Numerical Fitted Model": "#7c3aed",
   "Classical / Nonparametric": "#b45309",
   "Neural Variational": "#c92a2a",
 };
 
 export const METHOD_COLORS: Record<string, string> = {
+  "compress-then-score": "#0d9488",
+  "ccmi-gbdt": "#ea580c",
+  "lmi-cca-ksg": "#4f46e5",
+  infonce: "#e11d48",
+  doe: "#059669",
+  "gaussian-bc": "#1d4ed8",
   "partitioned-copula": "#2563eb",
   "partitioned-flow": "#0ea5e9",
   "product-partition": "#14b8a6",
@@ -91,11 +100,11 @@ export const METHOD_COLORS: Record<string, string> = {
   "gaussian-flow": "#7c3aed",
   "joint-flow": "#a855f7",
   "student-t": "#db2777",
-  gaussian: "#e11d48",
+  gaussian: "#be185d",
   "gaussian-mixture": "#ca8a04",
   "ridge-copula": "#d97706",
-  screened: "#ea580c",
-  copula: "#4f46e5",
+  screened: "#f97316",
+  copula: "#6366f1",
   ksg: "#0891b2",
   mine: "#dc2626",
   histogram: "#64748b",

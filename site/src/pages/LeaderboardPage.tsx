@@ -42,7 +42,7 @@ interface LeaderboardPageProps {
   onNavigate: (page: PageId, methodId?: string) => void;
 }
 
-type SortKey = "primary" | "models" | "multi" | "additive" | "fixed" | "null" | "mae";
+type SortKey = "primary" | "models" | "multi" | "additive" | "fixed" | "null" | "mae" | "time";
 
 const SUITE_EXPLANATIONS: Record<SuiteTab, string> = {
   overall:
@@ -56,7 +56,7 @@ const SUITE_EXPLANATIONS: Record<SuiteTab, string> = {
   "fixed-width":
     "Sparsity test: total width stays fixed at 1,024 features while the exact same signal is squeezed into fewer columns (1,024 down to 1).",
   "vector-vector":
-    "Dedicated Vector-Vector track (1,024 X features paired with 16 Y features, 8 exact-MI cases): tests 13 vector-capable estimators on multi-dimensional concepts, nonlinear bijections, and high-MI subspaces. The 3 scalar-Y methods are listed as N/A without affecting their Overall score.",
+    "Dedicated Vector-Vector track (1,024 X features paired with 16 Y features, 8 exact-MI cases): tests vector-capable estimators on multi-dimensional concepts, nonlinear bijections, and high-MI subspaces. Scalar-Y-only methods are listed as N/A without affecting their Overall score.",
   frontier:
     "Best individual estimator on each test case across Fitted Models, Hard & Multi-Index, and Vector-Vector, showing that no single method wins on every distribution.",
 };
@@ -130,6 +130,8 @@ export function LeaderboardPage({
           return getNullRmseForSuite(m, suiteTab);
         case "mae":
           return m.overall_equal_suite_mae_nats;
+        case "time":
+          return m.wall_time_s ?? Number.POSITIVE_INFINITY;
         default:
           return getPrimaryScoreNats(m, suiteTab, aggregation);
       }
@@ -161,6 +163,10 @@ export function LeaderboardPage({
       setSortAsc(true);
     }
   };
+
+  const maxYear = useMemo(() => {
+    return Math.max(...data.leaderboard.map((m) => m.year), 2026);
+  }, [data.leaderboard]);
 
   const uniqueCaseWinners = useMemo(() => {
     return new Set(data.per_case_frontier.map((x) => x.winner_method)).size;
@@ -206,7 +212,7 @@ export function LeaderboardPage({
             Standard k-NN, histogram, and simple neural estimators often fail when a signal is
             hidden inside <MathTex latex="d_x = 1{,}024" /> input features. Reliable high-dimensional{" "}
             <MathTex latex="I(X;Y)" /> estimation is needed for concept-based interpretability and
-            proficiency scores. HighDimMI tests methods from 1948 to 2026 on exact known truths to
+            proficiency scores. HighDimMI tests methods from 1948 to {maxYear} on exact known truths to
             show where each method works and where it breaks.
           </p>
 
@@ -259,7 +265,7 @@ export function LeaderboardPage({
               {data.meta.method_count}
             </div>
             <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-              1948 to 2026 literature + new
+              1948 to {maxYear} literature + community
             </div>
           </div>
           <div className="p-3.5 rounded-xl subtle-panel">
@@ -737,6 +743,17 @@ export function LeaderboardPage({
                         <ArrowUpDown className="w-3 h-3 opacity-60" />
                       </button>
                     </th>
+                    <th className="py-3 px-2.5 text-right font-medium hidden xl:table-cell">
+                      <button
+                        type="button"
+                        onClick={() => handleSort("time")}
+                        className="inline-flex items-center gap-1 hover:text-[var(--ink-primary)] cursor-pointer whitespace-nowrap"
+                        title="Median wall-clock runtime per dataset (N=20,000, d=1,024)"
+                      >
+                        Time
+                        <ArrowUpDown className="w-3 h-3 opacity-60" />
+                      </button>
+                    </th>
                     <th className="py-3 pl-2 pr-4 text-right font-medium hidden sm:table-cell">
                       Coverage
                     </th>
@@ -805,6 +822,19 @@ export function LeaderboardPage({
                             {row.origin.toLowerCase().includes("ai-assisted") && (
                               <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-500/20">
                                 AI-assisted
+                              </span>
+                            )}
+                            {row.fresh_delta_nats !== null && (
+                              <span
+                                className={`font-mono-num text-[10px] px-1.5 py-0.5 rounded border ${
+                                  Math.abs(row.fresh_delta_nats) <= 0.02
+                                    ? "verified-soft border-emerald-500/25"
+                                    : "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                                }`}
+                                title={`Fresh-seed generalization check (seed ${row.fresh_seed}): ${formatNum(convertErrorScale(row.fresh_equal_suite_rmse_nats ?? 0, unit), 4)} ${eLabel} vs ${formatNum(convertErrorScale(row.overall_equal_suite_rmse_nats, unit), 4)} ${eLabel} official`}
+                              >
+                                Fresh Δ {row.fresh_delta_nats >= 0 ? "+" : ""}
+                                {formatNum(convertErrorScale(row.fresh_delta_nats, unit), 3)}
                               </span>
                             )}
                           </div>
@@ -930,6 +960,10 @@ export function LeaderboardPage({
 
                         <td className="py-3.5 px-2.5 text-right font-mono-num text-xs text-[var(--ink-muted)] hidden xl:table-cell">
                           {formatNum(convertErrorScale(row.overall_equal_suite_mae_nats, unit), 4)}
+                        </td>
+
+                        <td className="py-3.5 px-2.5 text-right font-mono-num text-xs text-[var(--ink-muted)] hidden xl:table-cell whitespace-nowrap">
+                          {row.wall_time_s !== null ? `${row.wall_time_s.toFixed(1)}s` : "-"}
                         </td>
 
                         <td className="py-3.5 pl-2 pr-4 text-right hidden sm:table-cell">
