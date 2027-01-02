@@ -50,6 +50,11 @@ on:
         required: false
         default: true
         type: boolean
+      publish_to_leaderboard:
+        description: "Push results.csv / fresh_results.csv + verified metadata + rebuilt site data to branch publish/<slug> and open a PR to main (main branch only, no pr_number)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -82,6 +87,8 @@ jobs:
           RUN_FRESH_SEED: ${{ inputs.run_fresh_seed }}
           FRESH_SEED_INPUT: ${{ inputs.fresh_seed }}
           TOLERANCE_INPUT: ${{ inputs.tolerance }}
+          PUBLISH_TO_LEADERBOARD: ${{ inputs.publish_to_leaderboard }}
+          GITHUB_REF: ${{ github.ref }}
         run: |
           python - <<'PY'
           import json
@@ -113,6 +120,17 @@ jobs:
           pr_number = os.environ["PR_NUMBER_INPUT"].strip()
           if pr_number and not re.fullmatch(r"[0-9]+", pr_number):
               raise SystemExit(f"Invalid pr_number '{pr_number}'; expected digits only.")
+
+          publish = os.environ["PUBLISH_TO_LEADERBOARD"].lower() == "true"
+          if publish and pr_number:
+              raise SystemExit(
+                  "publish_to_leaderboard cannot be used with pr_number. "
+                  "Merge the PR to main first, then run from main with pr_number left empty."
+              )
+          if publish and os.environ.get("GITHUB_REF") != "refs/heads/main":
+              raise SystemExit(
+                  "publish_to_leaderboard can only be used when running the workflow from main."
+              )
 
           tolerance = float(os.environ["TOLERANCE_INPUT"].strip())
           if not (math.isfinite(tolerance) and tolerance >= 0.0):
@@ -310,7 +328,7 @@ jobs:
             --fresh-dir downloaded/fresh
             --tolerance "${TOLERANCE}"
             --merged-output out/results.csv
-            --merged-fresh-output out/fresh-results.csv
+            --merged-fresh-output out/fresh_results.csv
             --report-output out/evaluation-report.md
             --run-url "${RUN_URL}"
           )
@@ -340,3 +358,109 @@ jobs:
         env:
           STATUS: ${{ steps.summarize.outputs.status }}
         run: exit "${STATUS}"
+
+  publish:
+    needs: [prepare, report]
+    if: ${{ inputs.publish_to_leaderboard && needs.report.result == 'success' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-leaderboard-${{ needs.prepare.outputs.slug }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      SUBMISSION: ${{ needs.prepare.outputs.submission }}
+      SLUG: ${{ needs.prepare.outputs.slug }}
+      MODE: ${{ inputs.mode }}
+      GH_TOKEN: ${{ github.token }}
+      REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install HighDimMI
+        run: python -m pip install -e .
+      - name: Download merged evaluation artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: evaluation-${{ needs.prepare.outputs.slug }}
+          path: eval-out
+      - name: Update submission results, verify metadata, and rebuild site data
+        run: |
+          python - <<'PY'
+          import datetime
+          import json
+          import os
+          import shutil
+          from pathlib import Path
+
+          sub = Path(os.environ["SUBMISSION"])
+          eval_out = Path("eval-out")
+          mode = os.environ["MODE"]
+
+          if mode in ("evaluate", "check") and (eval_out / "results.csv").is_file():
+              shutil.copyfile(eval_out / "results.csv", sub / "results.csv")
+          if (eval_out / "fresh_results.csv").is_file():
+              shutil.copyfile(eval_out / "fresh_results.csv", sub / "fresh_results.csv")
+
+          meta_path = sub / "metadata.json"
+          meta = json.loads(meta_path.read_text(encoding="utf-8"))
+          if mode in ("evaluate", "check") or (sub / "results.csv").is_file():
+              meta["status"] = "verified"
+              meta["verified_by"] = meta.get("verified_by") or "Jeremy Couthures"
+              meta["verified_at"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+              meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+          PY
+          python scripts/build_site_data.py --check
+      - name: Push publish branch and open PR to main
+        run: |
+          branch="publish/${SLUG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "${branch}"
+          git add "${SUBMISSION}/metadata.json" \
+            site/src/generated/benchmark-data.json \
+            site/public/data/benchmark-data.json \
+            site/public/data/leaderboard.csv
+          if [ -f "${SUBMISSION}/results.csv" ]; then
+            git add "${SUBMISSION}/results.csv"
+          fi
+          if [ -f "${SUBMISSION}/fresh_results.csv" ]; then
+            git add "${SUBMISSION}/fresh_results.csv"
+          fi
+
+          if git diff --cached --quiet; then
+            echo "No changes to publish."
+            exit 0
+          fi
+
+          git commit -m "Verify and publish ${SLUG} leaderboard results"
+          git push --force origin "HEAD:refs/heads/${branch}"
+
+          existing_pr=$(gh pr list --head "${branch}" --base main --state open --json url --jq '.[0].url // ""')
+          if [ -n "${existing_pr}" ]; then
+            gh pr edit "${existing_pr}" --body-file eval-out/evaluation-report.md
+            echo "### Publish PR Updated" >> "$GITHUB_STEP_SUMMARY"
+            echo "Updated ${existing_pr} — merge to deploy the live leaderboard." >> "$GITHUB_STEP_SUMMARY"
+          else
+            if pr_url=$(gh pr create \
+              --base main \
+              --head "${branch}" \
+              --title "Verify and publish ${SLUG} leaderboard results" \
+              --body-file eval-out/evaluation-report.md 2>&1); then
+              echo "### Publish PR Created" >> "$GITHUB_STEP_SUMMARY"
+              echo "Opened ${pr_url} — merge to deploy the live leaderboard." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Could not auto-create PR via gh: ${pr_url}"
+              compare_url="${REPO_URL}/compare/main...${branch}?expand=1"
+              echo "### Publish Branch Ready" >> "$GITHUB_STEP_SUMMARY"
+              echo "Pushed \`${branch}\`. Open a PR to deploy: ${compare_url}" >> "$GITHUB_STEP_SUMMARY"
+              echo "(To let this workflow open the PR automatically, enable **Settings -> Actions -> General -> Allow GitHub Actions to create and approve pull requests**.)" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
