@@ -1,4 +1,4 @@
-"""Compress-then-Score: mutual information I(X; Y) for wide X (single file), v2.0.
+"""Compress-then-Score: mutual information I(X; Y) for wide X (single file), v2.1.
 
     estimate_mi(x, y, *, seed=0) -> float        # nats
 
@@ -52,7 +52,7 @@ try:
 except Exception:  # pragma: no cover
     threadpool_info = threadpool_limits = None
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 LOG_2PI = float(np.log(2.0 * np.pi))
 LIM = 4.5
@@ -354,6 +354,17 @@ class CondDensity:
             if s < 1e-4:
                 break
         self.theta = theta
+        # The normaliser of the fitted density.  log q is a cubic between
+        # knots, so Gauss-Legendre nodes on every knot interval integrate it
+        # accurately; the fitting grid can miss a peak narrower than a cell,
+        # and the density would then integrate to more than one.
+        knots = np.linspace(lo, hi, nb - self.degree + 1)
+        node, weight = np.polynomial.legendre.leggauss(12)
+        half = 0.5 * (knots[1] - knots[0])
+        t = (0.5 * (knots[1:] + knots[:-1])[:, None] + half * node).ravel()
+        self.Bb = bspline_basis(t, lo, hi, nb, self.degree)
+        ref = np.exp(-0.5 * t ** 2 - 0.5 * LOG_2PI) if self.space == "normal" else 1.0
+        self.wb = np.tile(half * weight, len(knots) - 1) * ref
         return self
 
     def _banded_solver(self, Ba, Pa, pb, ridge):
@@ -468,63 +479,6 @@ class AdditiveMultinomial:
         eta = self._design(A) @ self.W
         yb = np.searchsorted(self.edges, v, side="right")
         return eta[np.arange(len(yb)), yb] - logsumexp(eta, axis=1) - self.logw[yb]
-
-
-class LocScale:
-    """b = mu(a) + sigma(a) * eps with a spline-modelled residual density.
-
-    Removing a smooth ridge first is what lets the same machinery cover
-    near-deterministic channels, whose conditional density is far narrower
-    than any practical tensor grid, as well as broad ones.
-    """
-
-    def __init__(self, n_mu=8, n_sig=5, lam=1e-2, resid="gauss", n_e=12,
-                 lam_e=1.0, n_ea=1, degree=3):
-        self.n_mu, self.n_sig, self.lam = max(n_mu, 4), n_sig, lam
-        self.resid, self.n_e, self.lam_e, self.n_ea = resid, n_e, lam_e, n_ea
-        self.degree = degree
-
-    def _b(self, a, q):
-        return bspline_basis(a, -LIM, LIM, q, self.degree)
-
-    @staticmethod
-    def _ridge(B, t, pen, n):
-        return np.linalg.solve(B.T @ B + pen * n / 100.0 + 1e-8 * np.eye(B.shape[1]), B.T @ t)
-
-    def fit(self, a, b):
-        a = np.asarray(a, float); b = np.asarray(b, float); n = len(a)
-        Bm = self._b(a, self.n_mu)
-        self.cm = self._ridge(Bm, b, _diff_penalty(self.n_mu) * self.lam, n)
-        r = b - Bm @ self.cm
-        Bs = self._b(a, self.n_sig)
-        Ps = _diff_penalty(self.n_sig)
-        lv = np.log(np.maximum(r ** 2, 1e-10)) + 1.2703628454614782
-        self.cs = self._ridge(Bs, lv, Ps, n)
-        ls = np.clip(0.5 * (Bs @ self.cs), -7.0, 3.0)
-        eps = r / np.exp(ls)
-        self.eps_scale = max(float(np.std(eps)), 1e-8)
-        e = np.clip(eps / self.eps_scale, -LIM, LIM)
-        if self.resid == "gauss":
-            self.edens = None
-        else:
-            aa = a if self.n_ea > 1 else np.zeros_like(a)
-            self.edens = CondDensity("normal", n_a=max(self.n_ea, 4), n_b=self.n_e,
-                                     lam=self.lam_e, grid_a=max(16, 4 * self.n_ea),
-                                     grid_b=160, iters=12).fit(aa, e)
-            self.flat = self.n_ea <= 1
-        return self
-
-    def log_gain(self, a, b):
-        a = np.asarray(a, float); b = np.asarray(b, float)
-        mu = self._b(a, self.n_mu) @ self.cm
-        ls = np.clip(0.5 * (self._b(a, self.n_sig) @ self.cs), -7.0, 3.0)
-        e = (b - mu) / np.exp(ls) / self.eps_scale
-        ec = np.clip(e, -LIM, LIM)
-        logq = -ls - np.log(self.eps_scale) + (-0.5 * ec ** 2 - 0.5 * LOG_2PI)
-        if self.edens is not None:
-            aa = a if self.n_ea > 1 else np.zeros_like(a)
-            logq = logq + self.edens.log_gain(aa, ec)
-        return logq - (-0.5 * b ** 2 - 0.5 * LOG_2PI)
 
 
 class GaussianModel:
@@ -654,7 +608,6 @@ def rank_library(m, edges=None):
                 for q in qs]
     lib = [("gauss", GaussianModel, "normal")] + [_hist(f"h{q}", q, q, 1.0) for q in qs]
     if m == 1:
-        lib.append(("lsg10", lambda: LocScale(n_mu=10, resid="gauss"), "normal"))
         for r in (64, 256):
             lib.append((f"sh{r}", lambda r=r: ShiftDensity(res=r, n_m=0), "uniform"))
     return lib
@@ -670,8 +623,6 @@ def light_library(m, edges=None):
         lib += [_hist(f"h{q}-{al}", q, q, al) for al in (0.5, 3.0)]
     if m == 1:
         lib += [_hist(f"hb{nb}", 8, nb, 1.0) for nb in (8, 16, 32, 64)]
-        for k in (4, 10, 20):
-            lib.append((f"lsg{k}", lambda k=k: LocScale(n_mu=k, resid="gauss"), "normal"))
         for r in SHIFT_RES:
             lib.append((f"sh{r}", lambda r=r: ShiftDensity(res=r, n_m=0), "uniform"))
         for r in (16, 64, 256):
@@ -698,9 +649,6 @@ def heavy_library(m, edges=None):
         for na, nb, lam in ((20, 18, 0.3), (14, 14, 0.5), (8, 10, 1.0)):
             lib.append((f"cdn{na}", lambda a=na, b=nb, l=lam: CondDensity(
                 "normal", a, b, l, grid_a=max(40, 2 * a), grid_b=max(160, 6 * b)), "normal"))
-        for n_mu, n_ea in ((4, 1), (10, 1), (20, 1), (10, 4), (20, 6)):
-            lib.append((f"lsf{n_mu}-{n_ea}", lambda n=n_mu, k=n_ea: LocScale(
-                n_mu=n, resid="flex", n_e=14, n_ea=k), "normal"))
         return lib
     for nb, q, lam in ((16, 8, 1.0), (16, 5, 2.0), (8, 5, 3.0)):
         lib.append((f"am{nb}-{q}", lambda b=nb, q=q, l=lam: AdditiveMultinomial(b, q, l),
@@ -839,6 +787,7 @@ def select_and_score(gains, *, seed=0, repeats=12):
 # ==========================================================================
 # linear algebra
 # ==========================================================================
+@np.errstate(invalid="ignore", over="ignore")     # a breakdown gives NaN, hence None
 def _ridge_path(matvec, C, shifts, tol=1e-8, maxiter=120):
     """Solve (G + s I) X = C for every s in `shifts` by multi-shift CG.
 
@@ -1446,17 +1395,39 @@ def _prepare_response(y, rng):
     return code.ravel() + rng.random(len(yv)), len(levels)
 
 
+def _checked(x, y):
+    """X and Y as two-dimensional arrays, or a ValueError.
+
+    A missing value would otherwise pass unnoticed: NaN makes a column of X
+    look constant, and ranks as the largest value of Y.
+    """
+    x, y = (a[:, None] if a.ndim == 1 else a for a in map(np.asarray, (x, y)))
+    if x.ndim != 2 or y.ndim != 2 or 0 in (x.shape[1], y.shape[1]):
+        raise ValueError("X and Y must each have one or more feature columns.")
+    if len(x) != len(y):
+        raise ValueError(f"X and Y need the same number of rows, not {len(x)} and {len(y)}.")
+    numeric = lambda a: a.dtype.kind in "fiub"
+    if not numeric(x) or not np.isfinite(x).all():
+        raise ValueError("X must contain finite real numbers.")
+    if numeric(y):
+        if not np.isfinite(y).all():
+            raise ValueError("Y must not contain NaN or infinite values.")
+    elif y.shape[1] > 1 or y.dtype.kind == "c":
+        raise ValueError("Y must be real numbers, or a single column of category labels.")
+    elif any(v is None or v != v for v in y[:, 0]):
+        raise ValueError("Y must not contain missing labels.")
+    return x, y
+
+
 def estimate_mi(x, y, *, seed=0, cfg=None, diagnostics=None):
     """Estimate I(X; Y) in nats.  Blind to everything but the two arrays."""
     cfg = dict(CFG, **(cfg or {}))
     jobs = _auto_jobs() if cfg["n_jobs"] in (None, "auto") else max(1, int(cfg["n_jobs"]))
-    x, y = np.asarray(x), np.asarray(y)
-    x = x[:, None] if x.ndim == 1 else x
-    y = y[:, None] if y.ndim == 1 else y
+    x, y = _checked(x, y)
     n = x.shape[0]
     if n < 64:
         return 0.0
-    varies = np.ptp(x, axis=0) > 0
+    varies = x.max(axis=0) != x.min(axis=0)
     if not varies.any():
         return 0.0
     Z = column_normal_scores(x if varies.all() else x[:, varies], n_jobs=jobs)
@@ -1552,12 +1523,9 @@ def estimate_mi(x, y, *, seed=0, cfg=None, diagnostics=None):
             gains[f].update({f"{nm}|{k}": val for k, val in g.items()})
     merged = combine_folds(gains, D.te, n)
 
-    # A compression learned on finitely many rows is a noisy version of the
-    # ideal one: the held-out gain is biased low and the training gain biased
-    # high by about the same amount.  The model is chosen on held-out gain
-    # alone; the reported value is the mean of the two.  Without significant
-    # held-out gain there is nothing to correct: the training gain is then
-    # pure overfitting, and averaging it in would report it as information.
+    # Only the gain on held-out rows is reported.  The gain on the training rows
+    # is kept in the diagnostics as a measure of overfitting: averaging the two
+    # lowers the error on most data, but can exceed the true information.
     value_te, pick = select_and_score(merged, seed=seed)
     value_tr = float(np.mean([gains[f][pick][1] for f in folds]))
     if diagnostics is not None:
@@ -1565,6 +1533,4 @@ def estimate_mi(x, y, *, seed=0, cfg=None, diagnostics=None):
                            n_models=len(merged), escalated=triples is not None,
                            triples=triples, n_levels=n_levels, n_jobs=jobs,
                            folds=[b["info"] for b in built])
-    g = merged[pick]
-    significant = value_te > 3.0 * float(g.std()) / np.sqrt(n)
-    return float(0.5 * (value_te + value_tr) if significant else value_te)
+    return float(value_te)
