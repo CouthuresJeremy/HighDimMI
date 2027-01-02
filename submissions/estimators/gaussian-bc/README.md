@@ -1,6 +1,6 @@
 # Bias-Corrected Multivariate Gaussian (`gaussian-bc`)
 
-Literature baseline implementing exact Bartlett–Wishart finite-sample bias correction for multivariate Gaussian mutual information (Cai, Liang & Zhou, JASA 2015).
+Literature baseline implementing exact Bartlett–Wishart finite-sample bias correction for multivariate Gaussian mutual information (Cai, Liang & Zhou, *Journal of Multivariate Analysis*, 2015, [doi:10.1016/j.jmva.2015.02.003](https://doi.org/10.1016/j.jmva.2015.02.003)).
 
 ## Method
 

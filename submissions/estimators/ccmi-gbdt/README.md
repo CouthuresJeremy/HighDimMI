@@ -1,6 +1,6 @@
 # Classifier-Based Density-Ratio MI (`ccmi-gbdt`)
 
-Literature baseline implementing Classifier-Based Mutual Information Estimation (Mukherjee, Asnani & Kannan, AISTATS 2020) with `HistGradientBoostingClassifier`.
+Literature baseline implementing Classifier-Based Mutual Information Estimation (Mukherjee, Asnani & Kannan, UAI 2019 / PMLR v115, 2020) with `HistGradientBoostingClassifier`.
 
 ## Method
 

@@ -162,7 +162,10 @@ def _train_doe_fold(
     out_dim = 2 * dy
     w1 = (rng.standard_normal((dx, hidden)) / np.sqrt(dx)).astype(np.float32)
     b1 = np.zeros(hidden, dtype=np.float32)
-    w2 = np.zeros((hidden, out_dim), dtype=np.float32)
+    # Small non-zero output weights break symmetry so the hidden layer receives
+    # non-zero gradients from step 1, while zero_params preserves the exact
+    # marginal baseline (gain = 0) for null calibration.
+    w2 = (rng.standard_normal((hidden, out_dim)) * (0.05 / np.sqrt(hidden))).astype(np.float32)
     b2 = np.zeros(out_dim, dtype=np.float32)
     wl = np.zeros((dx, out_dim), dtype=np.float32)
 
@@ -171,10 +174,14 @@ def _train_doe_fold(
     m1 = [np.zeros_like(p) for p in params]
     m2 = [np.zeros_like(p) for p in params]
 
-    # Epoch-0 checkpoint gives exact 0 gain (conditional == marginal)
-    best_params = [p.copy() for p in params]
+    # Epoch-0 zero-output checkpoint gives exact 0 gain (conditional == marginal)
+    zero_params = [p.copy() for p in params]
+    zero_params[2].fill(0.0)
+    zero_params[4].fill(0.0)
+    best_params = zero_params
     best_val = 0.0
     wait = 0
+    warmup_epochs = 5
 
     n_fit = len(x_fit)
     b_train = min(batch_size, n_fit)
@@ -230,7 +237,7 @@ def _train_doe_fold(
             best_val = val_gain
             best_params = [p.copy() for p in params]
             wait = 0
-        else:
+        elif epoch + 1 >= warmup_epochs:
             wait += 1
             if wait >= patience:
                 break
@@ -260,7 +267,7 @@ def estimate_mi(x: np.ndarray, y: np.ndarray, *, seed: int = 0) -> float:
     folds = 4
     part = np.random.default_rng(seed).permutation(n) % folds
 
-    wd_x = 0.08 if x.shape[1] >= 128 else 0.02
+    wd_x = 0.04 if x.shape[1] >= 128 else 0.01
     batch_size = min(256, max(32, n // 16))
 
     fold_estimates = []
@@ -282,11 +289,11 @@ def estimate_mi(x: np.ndarray, y: np.ndarray, *, seed: int = 0) -> float:
             zx_tr[val_i],
             wy_tr[val_i],
             hidden=64,
-            epochs=40,
+            epochs=45,
             batch_size=batch_size,
             lr=3e-3,
             wd_x=wd_x,
-            patience=6,
+            patience=8,
             rng=np.random.default_rng([seed, f, 89]),
         )
         fold_estimates.append(_eval_gain(zx_te, wy_te, best_params))

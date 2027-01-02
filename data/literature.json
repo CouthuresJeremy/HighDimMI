@@ -126,7 +126,7 @@
       "year": 2020,
       "authors": "Sudipto Mukherjee, Himanshu Asnani & Sreeram Kannan",
       "title": "CCMI: Classifier Based Conditional Mutual Information Estimation",
-      "venue": "UAI / AISTATS 2020",
+      "venue": "UAI 2019 (PMLR v115)",
       "category": "Density Ratio / Classifier",
       "url": "https://proceedings.mlr.press/v115/mukherjee20a.html",
       "summary": "Estimates mutual information by training a binary classifier to distinguish joint samples from product-of-marginals samples and scoring the resulting density ratio.",

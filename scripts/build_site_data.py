@@ -225,8 +225,8 @@ def _read_fresh_summary(
         return None
     official_seeds = {
         int(r["seed"]) + int(r["replicate"])
-        for suite in SUITE_FILES
-        for r in official[suite]
+        for rows in official.values()
+        for r in rows
     }
     suite_mses: list[float] = []
     fresh_seeds: set[int] = set()

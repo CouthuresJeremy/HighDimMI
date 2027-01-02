@@ -748,7 +748,7 @@ export function LeaderboardPage({
                         type="button"
                         onClick={() => handleSort("time")}
                         className="inline-flex items-center gap-1 hover:text-[var(--ink-primary)] cursor-pointer whitespace-nowrap"
-                        title="Median wall-clock runtime per dataset (N=20,000, d=1,024)"
+                        title="Median wall-clock runtime across all 106 ranked datasets (N=20,000, d up to 1,024)"
                       >
                         Time
                         <ArrowUpDown className="w-3 h-3 opacity-60" />

@@ -1,7 +1,7 @@
 """Classifier-Based Density-Ratio MI Estimation (CCMI-GBDT, Mukherjee et al. 2020).
 
 Implements classifier-based mutual information estimation (Mukherjee, Asnani &
-Kannan, AISTATS 2020) using cross-fitted HistGradientBoostingClassifier:
+Kannan, UAI 2019 / PMLR v115, 2020) using cross-fitted HistGradientBoostingClassifier:
 1. Within each of 4 folds, map X and Y to rank normal scores on the training
    fold and apply linear CDF interpolation on held-out rows (with uniform
    tie-spreading for discrete Y).

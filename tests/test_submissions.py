@@ -376,18 +376,19 @@ class EstimatorRankingTests(unittest.TestCase):
             self.assertEqual(by_method["demo"]["fresh_seed"], 2027)
             self.assertAlmostEqual(by_method["demo"]["fresh_delta_nats"], 0.0, places=12)
 
-            # Overlapping official seed in fresh_results.csv must be rejected.
-            bad_rows = [{**r, "seed": 41} for r in fresh_rows]
-            with fresh_path.open("w", encoding="utf-8", newline="") as file:
-                writer = csv.DictWriter(file, bad_rows[0].keys())
-                writer.writeheader()
-                writer.writerows(bad_rows)
-            with (
-                patch.object(SITE_DATA, "ESTIMATORS_DIR", Path(folder)),
-                contextlib.redirect_stdout(io.StringIO()),
-                self.assertRaisesRegex(ValueError, "overlaps official seeds"),
-            ):
-                SITE_DATA.build_payload()
+            # Overlapping official seeds (including vector-vector seed 73) must be rejected.
+            for bad_seed in (41, 73):
+                bad_rows = [{**r, "seed": bad_seed} for r in fresh_rows]
+                with fresh_path.open("w", encoding="utf-8", newline="") as file:
+                    writer = csv.DictWriter(file, bad_rows[0].keys())
+                    writer.writeheader()
+                    writer.writerows(bad_rows)
+                with (
+                    patch.object(SITE_DATA, "ESTIMATORS_DIR", Path(folder)),
+                    contextlib.redirect_stdout(io.StringIO()),
+                    self.assertRaisesRegex(ValueError, "overlaps official seeds"),
+                ):
+                    SITE_DATA.build_payload()
 
 
 if __name__ == "__main__":
